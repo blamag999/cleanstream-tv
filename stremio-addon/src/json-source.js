@@ -34,7 +34,7 @@ export function mergeAdFilter(defaultFilter = {}, sourceFilter = {}) {
 }
 
 export async function fetchJsonCatalog(source, { search = '', skip = 0 } = {}, fetcher = fetch) {
-  const page = Math.floor(skip / 20) + 1;
+  const page = Math.floor(skip / (source.pageSize || 20)) + 1;
   const template = search && source.searchUrl ? source.searchUrl : source.catalogUrl;
   if (!template) return [];
 
@@ -108,19 +108,28 @@ export function extractJsonMetaAndStreams(source, rawItemId, json, proxyOrigin, 
     });
   };
 
+  const pushEpisode = (title, ep) => {
+    const direct = getByPath(ep, f.streamUrl || 'link_m3u8');
+    const embed = f.embedUrl ? getByPath(ep, f.embedUrl) : undefined;
+    if (direct) {
+      pushStream(title, direct);
+    } else if (typeof embed === 'string' && /^https:\/\//i.test(embed)) {
+      streams.push({ name: source.name, title, externalUrl: embed });
+    }
+  };
+
   if (Array.isArray(rawEpisodes)) {
     for (const groupOrEp of rawEpisodes) {
-      if (Array.isArray(groupOrEp?.server_data)) {
+      const group = getByPath(groupOrEp, f.episodeItems || 'server_data');
+      if (Array.isArray(group)) {
         const serverName = groupOrEp.server_name || source.name;
-        for (const ep of groupOrEp.server_data) {
+        for (const ep of group) {
           const epTitle = getByPath(ep, f.episodeTitle || 'name') || 'Play';
-          const streamUrl = getByPath(ep, f.streamUrl || 'link_m3u8');
-          pushStream(`${serverName} · ${epTitle}`, streamUrl);
+          pushEpisode(`${serverName} · ${epTitle}`, ep);
         }
       } else {
         const epTitle = getByPath(groupOrEp, f.episodeTitle || 'name') || 'Play';
-        const streamUrl = getByPath(groupOrEp, f.streamUrl || 'link_m3u8');
-        pushStream(epTitle, streamUrl);
+        pushEpisode(epTitle, groupOrEp);
       }
     }
   } else {

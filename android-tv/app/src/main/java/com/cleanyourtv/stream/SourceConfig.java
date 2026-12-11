@@ -14,6 +14,7 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URL;
+import android.net.Uri;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,12 +36,13 @@ public final class SourceConfig {
         public final String url;
         public final String baseUrl;
         public final String catalogUrl;
+        public final String searchUrl;
         public final String detailUrl;
         public final JSONObject fields;
         public final List<SkipRanges.Range> defaultSkipRanges;
 
         Source(String id, String name, String type, String url, String baseUrl,
-               String catalogUrl, String detailUrl, JSONObject fields,
+               String catalogUrl, String searchUrl, String detailUrl, JSONObject fields,
                List<SkipRanges.Range> defaultSkipRanges) {
             this.id = id;
             this.name = name;
@@ -48,6 +50,7 @@ public final class SourceConfig {
             this.url = url;
             this.baseUrl = baseUrl;
             this.catalogUrl = catalogUrl;
+            this.searchUrl = searchUrl;
             this.detailUrl = detailUrl;
             this.fields = fields != null ? fields : new JSONObject();
             this.defaultSkipRanges = defaultSkipRanges;
@@ -75,10 +78,16 @@ public final class SourceConfig {
     public static final class StreamLink {
         public final String label;
         public final String url;
+        public final boolean embedded;
 
-        public StreamLink(String label, String url) {
+        StreamLink(String label, String url) {
+            this(label, url, false);
+        }
+
+        StreamLink(String label, String url, boolean embedded) {
             this.label = label;
             this.url = url;
+            this.embedded = embedded;
         }
     }
 
@@ -156,6 +165,7 @@ public final class SourceConfig {
                         s.optString("url", ""),
                         s.optString("baseUrl", ""),
                         s.optString("catalogUrl", ""),
+                        s.optString("searchUrl", ""),
                         s.optString("detailUrl", ""),
                         s.optJSONObject("fields"),
                         ranges
@@ -166,16 +176,21 @@ public final class SourceConfig {
         return out;
     }
 
-    public static List<MediaItem> fetchItems(Source source) throws IOException {
+    public static List<MediaItem> fetchItems(Source source, int page) throws IOException {
         if ("m3u".equals(source.type)) {
             return parseM3u(httpGet(source.url), source.id);
         }
         if ("json_api".equals(source.type)) {
-            String url = source.catalogUrl.replace("{page}", "1");
+            String url = source.catalogUrl.replace("{page}", Integer.toString(page));
             String body = httpGet(url);
             return parseJsonCatalog(source, body, url);
         }
         return new ArrayList<>();
+    }
+
+    public static List<MediaItem> searchItems(Source source, String query) throws IOException {
+        String url = source.searchUrl.replace("{query}", Uri.encode(query)).replace("{page}", "1");
+        return parseJsonCatalog(source, httpGet(url), url);
     }
 
     public static DetailResult fetchDetail(Source source, MediaItem item) throws IOException {
@@ -209,22 +224,19 @@ public final class SourceConfig {
                 for (int i = 0; i < arr.length(); i++) {
                     JSONObject entry = arr.optJSONObject(i);
                     if (entry == null) continue;
-                    JSONArray serverData = entry.optJSONArray("server_data");
+                    Object grouped = getByPath(entry, f.optString("episodeItems", "server_data"));
+                    JSONArray serverData = grouped instanceof JSONArray ? (JSONArray) grouped : null;
                     if (serverData != null) {
                         String srv = entry.optString("server_name", source.name);
                         for (int j = 0; j < serverData.length(); j++) {
                             JSONObject ep = serverData.optJSONObject(j);
                             if (ep == null) continue;
-                            String link = stringAt(ep, streamKey, "");
-                            if (!link.isEmpty()) {
-                                links.add(new StreamLink(srv + " · " + stringAt(ep, epTitleKey, "Tập " + (j + 1)), link));
-                            }
+                            addEpisode(links, ep, srv + " · " + stringAt(ep, epTitleKey, "Tập " + (j + 1)),
+                                    streamKey, f.optString("embedUrl"));
                         }
                     } else {
-                        String link = stringAt(entry, streamKey, "");
-                        if (!link.isEmpty()) {
-                            links.add(new StreamLink(stringAt(entry, epTitleKey, "Link " + (i + 1)), link));
-                        }
+                        addEpisode(links, entry, stringAt(entry, epTitleKey, "Link " + (i + 1)),
+                                streamKey, f.optString("embedUrl"));
                     }
                 }
             } else {
@@ -235,6 +247,17 @@ public final class SourceConfig {
         } catch (Exception e) {
             return new DetailResult(item.title, item.poster, item.summary, links);
         }
+    }
+
+    private static void addEpisode(List<StreamLink> links, JSONObject episode, String label,
+                                   String streamKey, String embedKey) {
+        String direct = stringAt(episode, streamKey, "");
+        if (!direct.isEmpty()) {
+            links.add(new StreamLink(label, direct));
+            return;
+        }
+        String embed = stringAt(episode, embedKey, "");
+        if ("https".equals(Uri.parse(embed).getScheme())) links.add(new StreamLink(label, embed, true));
     }
 
     private static List<MediaItem> parseM3u(String text, String sourceId) {

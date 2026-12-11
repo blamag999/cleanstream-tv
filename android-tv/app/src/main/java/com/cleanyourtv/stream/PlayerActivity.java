@@ -1,6 +1,7 @@
 package com.cleanyourtv.stream;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -10,6 +11,8 @@ import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.View;
 import android.widget.TextView;
+import android.widget.EditText;
+import android.widget.Toast;
 
 import androidx.media3.common.MediaItem;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -33,6 +36,8 @@ public final class PlayerActivity extends Activity {
     private TextView skipBanner;
     private List<SkipRanges.Range> skipRanges;
     private String streamUrl;
+    private SourceConfig.Source source;
+    private PlayerView playerView;
     private long lastSkippedTarget = -1L;
 
     private final Runnable skipWatcher = new Runnable() {
@@ -71,12 +76,17 @@ public final class PlayerActivity extends Activity {
             return;
         }
         streamUrl = pendingUrl;
-        skipRanges = pendingSource != null
-                ? SourceConfig.effectiveSkipRanges(this, pendingSource)
+        source = pendingSource;
+        skipRanges = source != null
+                ? SourceConfig.effectiveSkipRanges(this, source)
                 : java.util.Collections.emptyList();
 
         skipBanner = findViewById(R.id.skipBanner);
-        PlayerView playerView = findViewById(R.id.playerView);
+        playerView = findViewById(R.id.playerView);
+        View settings = findViewById(R.id.btnPlaybackSettings);
+        settings.setOnClickListener(v -> showPlaybackSettings());
+        playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) visibility ->
+                settings.setVisibility(source == null ? View.GONE : visibility));
         player = new ExoPlayer.Builder(this).build();
         playerView.setPlayer(player);
 
@@ -96,13 +106,41 @@ public final class PlayerActivity extends Activity {
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_DOWN && player != null) {
             int code = event.getKeyCode();
-            if (code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) {
+            if (code == KeyEvent.KEYCODE_MENU && source != null) {
+                if (event.getRepeatCount() == 0) showPlaybackSettings();
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) {
                 player.seekTo(player.getCurrentPosition() + 30_000L);
                 showBanner(getString(R.string.quick_skip));
                 return true;
             }
         }
         return super.dispatchKeyEvent(event);
+    }
+
+    private void showPlaybackSettings() {
+        TvMenu.show(this, R.string.playback_settings,
+                new CharSequence[] {getString(R.string.skip_ranges_btn)}, -1,
+                choice -> showSkipRangesEditor());
+    }
+
+    private void showSkipRangesEditor() {
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setText(SkipRanges.formatText(skipRanges));
+        new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.skip_ranges_title, source.name))
+                .setMessage(R.string.skip_ranges_hint)
+                .setView(TvMenu.insetInput(this, input))
+                .setPositiveButton(R.string.save, (dialog, which) -> {
+                    SourceConfig.saveSkipRangesOverride(this, source.id, input.getText().toString());
+                    skipRanges = SourceConfig.effectiveSkipRanges(this, source);
+                    lastSkippedTarget = -1L;
+                    Toast.makeText(this, R.string.save, Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 
     private void showBanner(String text) {

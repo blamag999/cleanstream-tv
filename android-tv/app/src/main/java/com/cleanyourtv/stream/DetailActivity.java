@@ -1,23 +1,20 @@
 package com.cleanyourtv.stream;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
-import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Simple, clean detail page: Poster, Title, Summary, Watch Links, and Per-Source Skip Ranges. */
+/** Simple, clean detail page: Poster, Title, Summary, and Watch Links. */
 public final class DetailActivity extends Activity {
 
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
@@ -65,7 +62,6 @@ public final class DetailActivity extends Activity {
         if ("m3u".equals(source.type)) posterView.setScaleType(ImageView.ScaleType.FIT_CENTER);
         ImageLoader.load(posterView, item.poster);
 
-        findViewById(R.id.btnSkipRanges).setOnClickListener(v -> showSkipRangesEditor());
         loadDetail();
     }
 
@@ -105,33 +101,17 @@ public final class DetailActivity extends Activity {
             chooseButton.setOnClickListener(v -> {
                 CharSequence[] labels = new CharSequence[links.size()];
                 for (int i = 0; i < links.size(); i++) labels[i] = links.get(i).label;
-                new AlertDialog.Builder(this)
-                        .setTitle(R.string.choose_stream)
-                        .setItems(labels, (dialog, which) -> play(links.get(which)))
-                        .show();
+                TvMenu.show(this, R.string.choose_stream, labels, -1, which -> play(links.get(which)));
             });
         }
         playButton.requestFocus();
     }
 
     private void play(SourceConfig.StreamLink link) {
-        PlayerActivity.launch(this, source, link.label, link.url);
-    }
-
-    private void showSkipRangesEditor() {
-        List<SkipRanges.Range> current = SourceConfig.effectiveSkipRanges(this, source);
-        EditText input = new EditText(this);
-        input.setSingleLine(true);
-        input.setText(SkipRanges.formatText(current));
-        new AlertDialog.Builder(this)
-                .setTitle(getString(R.string.skip_ranges_title, source.name))
-                .setMessage(R.string.skip_ranges_hint)
-                .setView(input)
-                .setPositiveButton(R.string.save, (d, w) -> {
-                    SourceConfig.saveSkipRangesOverride(this, source.id, input.getText().toString());
-                    Toast.makeText(this, R.string.save, Toast.LENGTH_SHORT).show();
-                })
-                .setNegativeButton(R.string.cancel, null)
-                .show();
+        if (link.embedded) {
+            startActivity(new Intent(this, EmbedActivity.class).setData(android.net.Uri.parse(link.url)));
+        } else {
+            PlayerActivity.launch(this, source, link.label, link.url);
+        }
     }
 }

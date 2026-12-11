@@ -1,0 +1,122 @@
+package com.cleanyourtv.stream;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.View;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.Toast;
+
+/** Plays a provider's public HTTPS embed when its catalog has no direct video URL. */
+public final class EmbedActivity extends Activity {
+    private FrameLayout content;
+    private WebView webView;
+    private View fullscreen;
+    private WebChromeClient.CustomViewCallback fullscreenCallback;
+
+    @SuppressLint("SetJavaScriptEnabled")
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        Uri page = getIntent().getData();
+        if (page == null || !"https".equals(page.getScheme()) || page.getHost() == null) {
+            finish();
+            return;
+        }
+        try {
+            webView = new WebView(this);
+        } catch (RuntimeException unavailable) {
+            Toast.makeText(this, R.string.web_player_unavailable, Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        content = new FrameLayout(this);
+        content.setBackgroundColor(Color.BLACK);
+        content.setKeepScreenOn(true);
+        content.addView(webView, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(content);
+
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri next = request.getUrl();
+                return !"https".equals(next.getScheme())
+                        || (request.isForMainFrame() && !page.getHost().equalsIgnoreCase(next.getHost()));
+            }
+        });
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback callback) {
+                if (fullscreen != null) {
+                    callback.onCustomViewHidden();
+                    return;
+                }
+                fullscreen = view;
+                fullscreenCallback = callback;
+                webView.setVisibility(View.INVISIBLE);
+                content.addView(view, new FrameLayout.LayoutParams(-1, -1));
+            }
+
+            @Override
+            public void onHideCustomView() {
+                closeFullscreen();
+            }
+        });
+        webView.loadUrl(page.toString());
+        webView.requestFocus();
+    }
+
+    private void closeFullscreen() {
+        if (fullscreen == null) return;
+        content.removeView(fullscreen);
+        fullscreen = null;
+        webView.setVisibility(View.VISIBLE);
+        WebChromeClient.CustomViewCallback callback = fullscreenCallback;
+        fullscreenCallback = null;
+        callback.onCustomViewHidden();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (fullscreen != null) {
+            closeFullscreen();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (webView != null) webView.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) webView.onResume();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (webView != null) {
+            closeFullscreen();
+            content.removeView(webView);
+            webView.destroy();
+        }
+        super.onDestroy();
+    }
+}

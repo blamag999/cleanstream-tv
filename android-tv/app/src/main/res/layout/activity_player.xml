@@ -15,11 +15,19 @@
         app:resize_mode="fit" />
 
     <TextView
+        android:id="@+id/btnPlaybackSettings"
+        style="@style/PillButton"
+        android:layout_gravity="top|end"
+        android:layout_margin="24dp"
+        android:text="@string/playback_settings"
+        android:visibility="gone" />
+
+    <TextView
         android:id="@+id/skipBanner"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="top|end"
-        android:layout_margin="28dp"
+        android:layout_gravity="top|start"
+        android:layout_margin="24dp"
         android:background="@drawable/pill_bg"
         android:paddingStart="18dp"
         android:paddingEnd="18dp"

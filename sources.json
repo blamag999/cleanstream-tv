@@ -142,6 +142,104 @@
         "episodeTitle": "name",
         "streamUrl": "link_m3u8"
       }
+    },
+    {
+      "id": "nguonc-phim-le",
+      "name": "Phim lẻ · NguonC",
+      "type": "json_api",
+      "catalogType": "movie",
+      "enabled": true,
+      "baseUrl": "https://phim.nguonc.com/",
+      "catalogUrl": "https://phim.nguonc.com/api/films/danh-sach/phim-le?page={page}",
+      "detailUrl": "https://phim.nguonc.com/api/film/{id}",
+      "fields": {
+        "items": "items",
+        "id": "slug",
+        "name": "name",
+        "poster": "poster_url",
+        "year": "year",
+        "detailRoot": "movie",
+        "episodeTitle": "name",
+        "description": "description",
+        "episodes": "movie.episodes",
+        "episodeItems": "items",
+        "streamUrl": "m3u8",
+        "embedUrl": "embed"
+      },
+      "pageSize": 10,
+      "searchUrl": "https://phim.nguonc.com/api/films/search?keyword={query}&page=1"
+    },
+    {
+      "id": "nguonc-phim-bo",
+      "name": "Phim bộ · NguonC",
+      "type": "json_api",
+      "catalogType": "movie",
+      "enabled": true,
+      "baseUrl": "https://phim.nguonc.com/",
+      "catalogUrl": "https://phim.nguonc.com/api/films/danh-sach/phim-bo?page={page}",
+      "detailUrl": "https://phim.nguonc.com/api/film/{id}",
+      "fields": {
+        "items": "items",
+        "id": "slug",
+        "name": "name",
+        "poster": "poster_url",
+        "year": "year",
+        "detailRoot": "movie",
+        "episodeTitle": "name",
+        "description": "description",
+        "episodes": "movie.episodes",
+        "episodeItems": "items",
+        "streamUrl": "m3u8",
+        "embedUrl": "embed"
+      },
+      "pageSize": 10
+    },
+    {
+      "id": "phim4k-phim-le",
+      "name": "Phim lẻ · Phim4K",
+      "type": "json_api",
+      "catalogType": "movie",
+      "enabled": true,
+      "baseUrl": "https://vsmov.com/",
+      "catalogUrl": "https://vsmov.com/api/danh-sach/phim-le?page={page}&limit=20",
+      "detailUrl": "https://vsmov.com/api/phim/{id}",
+      "fields": {
+        "items": "items",
+        "id": "slug",
+        "name": "name",
+        "poster": "poster_url",
+        "year": "year",
+        "detailRoot": "movie",
+        "episodeTitle": "name",
+        "description": "content",
+        "episodes": "episodes",
+        "streamUrl": "link_m3u8",
+        "embedUrl": "link_embed"
+      },
+      "searchUrl": "https://vsmov.com/api/tim-kiem?keyword={query}&page=1"
+    },
+    {
+      "id": "phim4k-phim-bo",
+      "name": "Phim bộ · Phim4K",
+      "type": "json_api",
+      "catalogType": "movie",
+      "enabled": true,
+      "baseUrl": "https://vsmov.com/",
+      "catalogUrl": "https://vsmov.com/api/danh-sach/phim-bo?page={page}&limit=20",
+      "detailUrl": "https://vsmov.com/api/phim/{id}",
+      "fields": {
+        "items": "items",
+        "id": "slug",
+        "name": "name",
+        "poster": "poster_url",
+        "year": "year",
+        "detailRoot": "movie",
+        "episodeTitle": "name",
+        "description": "content",
+        "episodes": "episodes",
+        "streamUrl": "link_m3u8",
+        "embedUrl": "link_embed"
+      }
     }
   ]
 }

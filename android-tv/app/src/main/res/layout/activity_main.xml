@@ -31,28 +31,51 @@
             android:text="@string/btn_config" />
     </LinearLayout>
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/btnCategory"
+            style="@style/PillButton"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:gravity="start|center_vertical"
+            android:text="@string/categories" />
+
+        <TextView
+            android:id="@+id/btnSearch"
+            style="@style/PillButton"
+            android:layout_marginStart="8dp"
+            android:text="@string/search_title" />
+
+        <TextView
+            android:id="@+id/btnLoadMore"
+            style="@style/PillButton"
+            android:layout_marginStart="8dp"
+            android:text="@string/load_more"
+            android:visibility="gone" />
+    </LinearLayout>
+
     <TextView
         android:id="@+id/statusText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="8dp"
         android:text="@string/loading"
         android:textColor="#B3FFFFFF"
         android:textSize="16sp" />
 
-    <ScrollView
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/grid"
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_marginTop="8dp"
         android:layout_weight="1"
-        android:layout_marginTop="4dp"
-        android:focusable="false"
         android:clipToPadding="false"
         android:paddingBottom="16dp"
-        android:scrollbars="none">
-        <LinearLayout
-            android:id="@+id/sourceRows"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical" />
-    </ScrollView>
+        android:scrollbars="vertical" />
 </LinearLayout>
