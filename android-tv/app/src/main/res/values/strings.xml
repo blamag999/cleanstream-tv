@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">CleanStream</string>
+    <string name="app_name">Quầy Phim</string>
     <string name="search_hint">Tìm kiếm…</string>
     <string name="btn_refresh">Làm mới nguồn</string>
-    <string name="btn_config">Nguồn JSON</string>
+    <string name="btn_config">Cài đặt</string>
     <string name="loading">Đang tải danh sách…</string>
     <string name="empty_list">Không có nội dung nào.</string>
     <string name="links_header">Link xem / Tập phim</string>
@@ -13,10 +13,22 @@
     <string name="skip_ranges_title">Mốc tự tua quảng cáo (%1$s)</string>
     <string name="skip_ranges_hint">Nhập các mốc cách nhau bằng dấu phẩy, ví dụ:\n00:00-00:15, 15:00-15:30</string>
     <string name="sources_url_title">Đường dẫn sources.json</string>
-    <string name="sources_url_hint">Dán link Raw GitHub của sources.json (để trống = dùng file mặc định trong app)</string>
+    <string name="sources_url_hint">Dán link Raw GitHub của sources.json (để trống = dùng nguồn GitHub chính thức)</string>
     <string name="save">Lưu</string>
     <string name="cancel">Hủy</string>
     <string name="saved_reloading">Đã lưu — đang tải lại…</string>
     <string name="auto_skipped">Đã tự bỏ qua quảng cáo → %1$s</string>
     <string name="quick_skip">Tua nhanh +30s</string>
+    <string name="live_tv">Kênh TV</string>
+    <string name="kkphim_movies">Phim lẻ · KKPhim</string>
+    <string name="play">▶  Phát</string>
+    <string name="choose_stream">Chọn nguồn</string>
+    <string name="check_app_update">Kiểm tra cập nhật ứng dụng</string>
+    <string name="update_checking">Đang kiểm tra bản cập nhật…</string>
+    <string name="update_none">Chưa có bản cập nhật mới.</string>
+    <string name="update_found">Có bản cập nhật %1$s</string>
+    <string name="update_install">Tải và cài đặt</string>
+    <string name="update_downloading">Đang tải bản cập nhật…</string>
+    <string name="update_failed">Không thể cập nhật. Vui lòng thử lại.</string>
+    <string name="update_permission">Cho phép Quầy Phim cài ứng dụng từ nguồn này, sau đó kiểm tra cập nhật lại.</string>
 </resources>

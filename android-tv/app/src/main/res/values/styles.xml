@@ -2,7 +2,8 @@
 <resources>
     <style name="Theme.CleanStream" parent="android:Theme.Material.NoActionBar.Fullscreen">
         <item name="android:windowBackground">@android:color/black</item>
-        <item name="android:colorBackground">#FF0D1117</item>
+        <item name="android:colorAccent">#FF5DE3BB</item>
+        <item name="android:colorBackground">#FF101114</item>
     </style>
 
     <style name="PillButton">

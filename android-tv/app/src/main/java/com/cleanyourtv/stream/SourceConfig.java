@@ -122,18 +122,17 @@ public final class SourceConfig {
     }
 
     public static List<Source> loadSources(Context ctx) {
-        String text = null;
         String remoteUrl = getSourcesUrl(ctx);
-        if (!remoteUrl.isEmpty()) {
-            try {
-                text = httpGet(remoteUrl);
-            } catch (IOException ignored) {
-            }
+        if (remoteUrl.isEmpty()) {
+            remoteUrl = "https://raw.githubusercontent.com/blamag999/cleanstream-tv/main/sources.json";
         }
-        if (text == null || text.isEmpty()) {
-            text = readAsset(ctx, "sources.json");
+        try {
+            String remote = httpGet(remoteUrl);
+            if (new JSONObject(remote).optJSONArray("sources") != null) return parseSourcesJson(remote);
+        } catch (Exception ignored) {
+            // The bundled configuration remains available offline.
         }
-        return parseSourcesJson(text);
+        return parseSourcesJson(readAsset(ctx, "sources.json"));
     }
 
     public static List<Source> parseSourcesJson(String text) {

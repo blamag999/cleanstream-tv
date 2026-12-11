@@ -1,81 +1,89 @@
-<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="horizontal"
-    android:background="#FF0D1117"
-    android:padding="40dp">
+    android:gravity="center_vertical"
+    android:background="#FF101114"
+    android:paddingStart="32dp"
+    android:paddingEnd="32dp"
+    android:paddingTop="20dp"
+    android:paddingBottom="20dp">
 
-    <!-- Left: Poster -->
     <ImageView
         android:id="@+id/detailPoster"
-        android:layout_width="220dp"
-        android:layout_height="320dp"
+        android:layout_width="0dp"
+        android:layout_weight="2"
+        android:layout_height="match_parent"
         android:scaleType="centerCrop"
-        android:background="#FF161B24"
+        android:background="@drawable/card_bg"
+        android:clipToOutline="true"
         android:contentDescription="@null" />
 
-    <!-- Right: Title, Summary, Skip-Range Config, Watch Links -->
-    <LinearLayout
+    <ScrollView
         android:layout_width="0dp"
-        android:layout_weight="1"
+        android:layout_weight="3"
         android:layout_height="match_parent"
-        android:layout_marginStart="32dp"
-        android:orientation="vertical">
-
-        <TextView
-            android:id="@+id/detailTitle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textColor="#FFFFFFFF"
-            android:textSize="28sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/detailSummary"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:maxLines="4"
-            android:ellipsize="end"
-            android:textColor="#B3FFFFFF"
-            android:textSize="15sp"
-            android:lineSpacingExtra="4dp" />
-
+        android:layout_marginStart="28dp"
+        android:fillViewport="true"
+        android:scrollbars="none">
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
+            android:gravity="center_vertical"
+            android:orientation="vertical">
 
             <TextView
-                android:layout_width="0dp"
-                android:layout_weight="1"
+                android:id="@+id/detailTitle"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/links_header"
-                android:textColor="#80FFFFFF"
-                android:textSize="13sp"
-                android:textAllCaps="true" />
+                android:textColor="#FFFFFFFF"
+                android:textSize="29sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/detailSummary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:maxLines="4"
+                android:ellipsize="end"
+                android:textColor="#BFFFFFFF"
+                android:textSize="15sp"
+                android:lineSpacingExtra="3dp" />
+
+            <TextView
+                android:id="@+id/detailStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:text="@string/loading"
+                android:textColor="#BFFFFFFF"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/btnPlay"
+                style="@style/PillButton"
+                android:layout_width="match_parent"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/action_play_bg"
+                android:text="@string/play"
+                android:textColor="#FF101114"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/btnChooseStream"
+                style="@style/PillButton"
+                android:layout_width="match_parent"
+                android:layout_marginTop="8dp"
+                android:text="@string/choose_stream"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/btnSkipRanges"
                 style="@style/PillButton"
+                android:layout_marginTop="12dp"
                 android:text="@string/skip_ranges_btn" />
         </LinearLayout>
-
-        <ScrollView
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:layout_marginTop="12dp"
-            android:scrollbars="none">
-
-            <LinearLayout
-                android:id="@+id/linksContainer"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical" />
-        </ScrollView>
-    </LinearLayout>
+    </ScrollView>
 </LinearLayout>

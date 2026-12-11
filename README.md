@@ -15,3 +15,8 @@ cd stremio-addon; npm test
 $env:ANDROID_HOME = 'C:\Android'
 cd ..\android-tv; .\gradlew.bat :app:testReleaseUnitTest :app:assembleRelease
 ```
+
+## Cập nhật Quầy Phim trên Android TV
+
+- Danh sách nguồn được đọc từ file sources.json trên nhánh chính khi mở ứng dụng hoặc chọn **Cài đặt → Làm mới nguồn**. Có thể chỉ định URL riêng trong **Cài đặt**.
+- Để phát hành APK qua OTA, tăng versionCode và versionName, ký APK bằng cùng khóa với bản đang cài, rồi đính kèm APK mang tên QuayPhim-TV.apk vào GitHub Release có tag dạng vX.Y.Z. Trên TV, chọn **Cài đặt → Kiểm tra cập nhật ứng dụng**. Android sẽ yêu cầu xác nhận cài đặt.

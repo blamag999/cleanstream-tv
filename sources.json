@@ -38,7 +38,7 @@
       "type": "json_api",
       "catalogType": "movie",
       "enabled": true,
-      "baseUrl": "https://phimapi.com/uploads/movies/",
+      "baseUrl": "https://phimimg.com/",
       "catalogUrl": "https://phimapi.com/v1/api/danh-sach/phim-le?page={page}&limit=20",
       "searchUrl": "https://phimapi.com/v1/api/tim-kiem?keyword={query}&limit=20",
       "detailUrl": "https://phimapi.com/phim/{id}",

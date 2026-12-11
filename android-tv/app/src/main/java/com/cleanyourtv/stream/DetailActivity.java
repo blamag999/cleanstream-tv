@@ -7,10 +7,9 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.ViewGroup;
+import android.view.View;
 import android.widget.EditText;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -32,7 +31,9 @@ public final class DetailActivity extends Activity {
     private ImageView posterView;
     private TextView titleView;
     private TextView summaryView;
-    private LinearLayout linksContainer;
+    private TextView statusView;
+    private View playButton;
+    private View chooseButton;
 
     public static void launch(Context ctx, SourceConfig.Source source, SourceConfig.MediaItem item) {
         pendingSource = source;
@@ -54,11 +55,14 @@ public final class DetailActivity extends Activity {
         posterView = findViewById(R.id.detailPoster);
         titleView = findViewById(R.id.detailTitle);
         summaryView = findViewById(R.id.detailSummary);
-        linksContainer = findViewById(R.id.linksContainer);
+        statusView = findViewById(R.id.detailStatus);
+        playButton = findViewById(R.id.btnPlay);
+        chooseButton = findViewById(R.id.btnChooseStream);
 
         titleView.setText(item.title);
         summaryView.setText(item.summary != null && !item.summary.isEmpty()
                 ? item.summary : getString(R.string.no_summary));
+        if ("m3u".equals(source.type)) posterView.setScaleType(ImageView.ScaleType.FIT_CENTER);
         ImageLoader.load(posterView, item.poster);
 
         findViewById(R.id.btnSkipRanges).setOnClickListener(v -> showSkipRangesEditor());
@@ -89,28 +93,29 @@ public final class DetailActivity extends Activity {
     }
 
     private void renderLinks(List<SourceConfig.StreamLink> links) {
-        linksContainer.removeAllViews();
-        float density = getResources().getDisplayMetrics().density;
         if (links == null || links.isEmpty()) {
-            TextView empty = new TextView(this);
-            empty.setText(R.string.no_links);
-            empty.setTextColor(0x99FFFFFF);
-            empty.setTextSize(15f);
-            linksContainer.addView(empty);
+            statusView.setText(R.string.no_links);
             return;
         }
-        for (int i = 0; i < links.size(); i++) {
-            SourceConfig.StreamLink link = links.get(i);
-            TextView btn = new TextView(this, null, 0, R.style.PillButton);
-            btn.setText(link.label);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, Math.round(46 * density));
-            lp.bottomMargin = Math.round(8 * density);
-            btn.setLayoutParams(lp);
-            btn.setOnClickListener(v -> PlayerActivity.launch(this, source, link.label, link.url));
-            linksContainer.addView(btn);
-            if (i == 0) btn.requestFocus();
+        statusView.setVisibility(View.GONE);
+        playButton.setVisibility(View.VISIBLE);
+        playButton.setOnClickListener(v -> play(links.get(0)));
+        if (links.size() > 1) {
+            chooseButton.setVisibility(View.VISIBLE);
+            chooseButton.setOnClickListener(v -> {
+                CharSequence[] labels = new CharSequence[links.size()];
+                for (int i = 0; i < links.size(); i++) labels[i] = links.get(i).label;
+                new AlertDialog.Builder(this)
+                        .setTitle(R.string.choose_stream)
+                        .setItems(labels, (dialog, which) -> play(links.get(which)))
+                        .show();
+            });
         }
+        playButton.requestFocus();
+    }
+
+    private void play(SourceConfig.StreamLink link) {
+        PlayerActivity.launch(this, source, link.label, link.url);
     }
 
     private void showSkipRangesEditor() {

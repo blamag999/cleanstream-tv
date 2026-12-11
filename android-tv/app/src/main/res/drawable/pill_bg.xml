@@ -8,8 +8,8 @@
     </item>
     <item android:state_selected="true">
         <shape android:shape="rectangle">
-            <solid android:color="#3338BDF8" />
-            <stroke android:width="1dp" android:color="#FF38BDF8" />
+            <solid android:color="#335DE3BB" />
+            <stroke android:width="1dp" android:color="#FF5DE3BB" />
             <corners android:radius="20dp" />
         </shape>
     </item>
