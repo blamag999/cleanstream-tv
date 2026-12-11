@@ -7,6 +7,8 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.app.Dialog;
 import android.view.KeyEvent;
 import android.view.View;
 import android.widget.TextView;
@@ -15,12 +17,16 @@ import android.widget.Toast;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
+import androidx.media3.common.PlaybackException;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.ui.PlayerView;
 import androidx.media3.ui.TrackSelectionDialogBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
+import org.json.JSONObject;
 
 /**
  * Lightweight Media3/ExoPlayer activity with automatic per-source skipRanges (works for MP4 & HLS),
@@ -35,12 +41,24 @@ public final class PlayerActivity extends Activity {
     private ExoPlayer player;
     private TextView skipBanner;
     private List<SkipRanges.Range> skipRanges;
-    private List<SkipRanges.Range> defaultSkipRanges;
-    private String streamUrl;
-    private String sourceId;
-    private String episode;
-    private SourceConfig.MediaItem watching;
+    private static final ExecutorService IO = Executors.newFixedThreadPool(2);
+    private static final String AUTO_NEXT = "auto_next_episode";
+    private SourceConfig.Source source;
+    private SourceConfig.MediaItem item;
+    private SourceConfig.StreamLink currentLink;
+    private final List<List<SourceConfig.StreamLink>> episodes = new ArrayList<>();
+    private int episodeIndex;
+    private boolean episodic;
+    private boolean resolving;
+    private boolean started;
+    private Dialog playerDialog;
+    private boolean trackHistory;
+    private String restoredEpisode;
+    private String restoredServer;
+    private long backDeadline;
     private PlayerView playerView;
+    private View pauseIndicator;
+    private TextView playerStatus;
     private long savedPosition;
     private boolean playWhenReady = true;
     private boolean playbackReady;
@@ -52,7 +70,7 @@ public final class PlayerActivity extends Activity {
         @Override
         public void run() {
             if (player == null) return;
-            if (player.isPlaying()) {
+            if (player.isPlaying() && player.isCurrentMediaItemSeekable()) {
                 long pos = player.getCurrentPosition();
                 long now = android.os.SystemClock.elapsedRealtime();
                 if (now - lastSavedAt >= SAVE_INTERVAL_MS) {
@@ -72,91 +90,231 @@ public final class PlayerActivity extends Activity {
         }
     };
 
-    public static void launch(Context ctx, SourceConfig.Source source, SourceConfig.MediaItem item,
-                              SourceConfig.StreamLink link) {
+    public static void launch(Context ctx, SourceConfig.Source source, SourceConfig.MediaItem item) {
         ctx.startActivity(new Intent(ctx, PlayerActivity.class)
-                .putExtra("url", link.url)
                 .putExtra("sourceId", source.id)
+                .putExtra("sourceName", source.name)
+                .putExtra("providerId", source.providerId)
+                .putExtra("providerName", source.providerName)
+                .putExtra("series", source.series)
+                .putExtra("type", source.type)
+                .putExtra("baseUrl", source.baseUrl)
+                .putExtra("detailUrl", source.detailUrl)
+                .putExtra("fields", source.fields.toString())
                 .putExtra("defaultSkipRanges", SkipRanges.formatText(source.defaultSkipRanges))
-                .putExtra("track", !"m3u".equals(source.type))
                 .putExtra("mediaId", item.id)
                 .putExtra("mediaTitle", item.title)
                 .putExtra("poster", item.poster)
-                .putExtra("episode", link.label));
+                .putExtra("directUrl", item.directStreamUrl));
     }
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
         setContentView(R.layout.activity_player);
         Intent intent = getIntent();
-        streamUrl = intent.getStringExtra("url");
-        sourceId = intent.getStringExtra("sourceId");
-        episode = intent.getStringExtra("episode");
-        if (streamUrl == null || streamUrl.isEmpty() || sourceId == null || episode == null) {
+        try {
+            source = new SourceConfig.Source(intent.getStringExtra("sourceId"),
+                    intent.getStringExtra("sourceName"), intent.getStringExtra("type"), "",
+                    intent.getStringExtra("baseUrl"), "", "", intent.getStringExtra("detailUrl"),
+                    new JSONObject(intent.getStringExtra("fields")),
+                    SkipRanges.parseText(intent.getStringExtra("defaultSkipRanges")),
+                    intent.getStringExtra("providerId"), intent.getStringExtra("providerName"),
+                    intent.getBooleanExtra("series", false));
+        } catch (Exception invalid) {
             finish();
             return;
         }
-        String ranges = intent.getStringExtra("defaultSkipRanges");
-        defaultSkipRanges = SkipRanges.parseText(ranges == null ? "" : ranges);
-        skipRanges = SourceConfig.effectiveSkipRanges(this, sourceId, defaultSkipRanges);
-        if (intent.getBooleanExtra("track", false)) {
-            watching = new SourceConfig.MediaItem(sourceId, intent.getStringExtra("mediaId"),
-                    intent.getStringExtra("mediaTitle"), intent.getStringExtra("poster"), "", "");
-        }
-        WatchHistory.Entry progress = watching == null ? null : WatchHistory.find(this, watching);
-        if (progress != null && episode.equals(progress.episode)) {
-            savedPosition = progress.position;
-        } else if (watching != null) {
-            savedPosition = legacyPrefs().getLong(KEY_RESUME_PREFIX + streamUrl.hashCode(), 0L);
-        }
-        if (savedInstanceState != null) {
-            savedPosition = savedInstanceState.getLong("position", savedPosition);
-            playWhenReady = savedInstanceState.getBoolean("playWhenReady", true);
-        }
-
+        item = new SourceConfig.MediaItem(source.id, intent.getStringExtra("mediaId"),
+                intent.getStringExtra("mediaTitle"), intent.getStringExtra("poster"), "",
+                intent.getStringExtra("directUrl"));
+        trackHistory = !"m3u".equals(source.type);
+        skipRanges = SourceConfig.effectiveSkipRanges(this, source.id, source.providerId, source.defaultSkipRanges);
         skipBanner = findViewById(R.id.skipBanner);
         playerView = findViewById(R.id.playerView);
-        View settings = playerView.findViewById(androidx.media3.ui.R.id.exo_settings);
-        if (settings != null) settings.setOnClickListener(v -> showPlaybackSettings());
+        pauseIndicator = findViewById(R.id.pauseIndicator);
+        playerStatus = findViewById(R.id.playerStatus);
+        playerView.setOnClickListener(v -> { if (player != null) togglePlayback(); });
+        playerView.setOnLongClickListener(v -> {
+            showPlaybackSettings();
+            return true;
+        });
+        playerStatus.setOnClickListener(v -> cancelNextEpisode());
+        playerView.requestFocus();
+        if (state != null) {
+            restoredEpisode = state.getString("episode");
+            restoredServer = state.getString("server");
+            savedPosition = state.getLong("position");
+            playWhenReady = state.getBoolean("playWhenReady", true);
+        }
     }
 
     @Override
     protected void onStart() {
         super.onStart();
         if (isFinishing() || playerView == null) return;
-        playbackReady = false;
-        lastSavedAt = android.os.SystemClock.elapsedRealtime();
-        player = new ExoPlayer.Builder(this).build();
-        playerView.setPlayer(player);
-        player.addListener(new Player.Listener() {
-            @Override
-            public void onPlaybackStateChanged(int state) {
-                if (state == Player.STATE_READY) playbackReady = true;
-                if (state == Player.STATE_ENDED) {
-                    completed = true;
-                    savedPosition = 0L;
-                    if (watching != null) WatchHistory.complete(PlayerActivity.this, watching, episode);
-                    legacyPrefs().edit().remove(KEY_RESUME_PREFIX + streamUrl.hashCode()).apply();
-                }
-            }
+        started = true;
+        if (currentLink != null) {
+            startLink(currentLink, savedPosition, playWhenReady);
+        } else if (!episodes.isEmpty()) {
+            openInitialSelection();
+        } else if (!resolving) {
+            resolve();
+        }
+    }
 
-            @Override
-            public void onIsPlayingChanged(boolean playing) {
-                if (playing && completed) completed = false;
+    private void resolve() {
+        resolving = true;
+        playerStatus.setText(R.string.loading);
+        playerStatus.setVisibility(View.VISIBLE);
+        IO.execute(() -> {
+            try {
+                SourceConfig.DetailResult result = SourceConfig.fetchDetail(source, item);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    resolving = false;
+                    item = new SourceConfig.MediaItem(item.sourceId, item.id, result.title,
+                            result.poster, result.summary, item.directStreamUrl);
+                    episodic = result.episodic;
+                    episodes.addAll(SourceConfig.groupEpisodes(result.links));
+                    if (started) openInitialSelection();
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    resolving = false;
+                    if (started && !isFinishing()) showPlaybackError();
+                });
             }
         });
-        player.setMediaItem(MediaItem.fromUri(streamUrl), savedPosition);
+    }
+
+    private void openInitialSelection() {
+        if (playerDialog != null) return;
+        if (episodes.isEmpty()) {
+            showPlaybackError();
+            return;
+        }
+        if (restoredEpisode != null) {
+            for (int i = 0; i < episodes.size(); i++) {
+                if (episodes.get(i).get(0).episodeKey.equals(restoredEpisode)) {
+                    episodeIndex = i;
+                    for (SourceConfig.StreamLink link : episodes.get(i)) {
+                        if (link.server.equals(restoredServer)) {
+                            startLink(link, savedPosition, playWhenReady);
+                            return;
+                        }
+                    }
+                    openEpisode(i);
+                    return;
+                }
+            }
+        }
+        if (episodic || episodes.size() > 1) {
+            playerStatus.setVisibility(View.GONE);
+            showEpisodes(true);
+        } else {
+            openEpisode(0);
+        }
+    }
+
+    private String serverPreference() {
+        return "play_server_" + source.providerId;
+    }
+
+    private SourceConfig.StreamLink preferredLink(List<SourceConfig.StreamLink> links) {
+        String server = legacyPrefs().getString(serverPreference(), "");
+        for (SourceConfig.StreamLink link : links) if (link.server.equals(server)) return link;
+        for (SourceConfig.StreamLink link : links) if (!link.embedded) return link;
+        return links.get(0);
+    }
+
+    private void openEpisode(int index) {
+        saveProgress();
+        clearNextEpisode();
+        episodeIndex = index;
+        SourceConfig.StreamLink link = preferredLink(episodes.get(index));
+        startLink(link, resumePosition(link), true);
+    }
+
+    private long resumePosition(SourceConfig.StreamLink link) {
+        if (!trackHistory) return 0;
+        WatchHistory.Entry entry = WatchHistory.find(this, item);
+        if (entry != null) {
+            for (SourceConfig.StreamLink alternative : episodes.get(episodeIndex)) {
+                if (entry.episode.equals(alternative.label)) return entry.position;
+            }
+        }
+        return legacyPrefs().getLong(KEY_RESUME_PREFIX + link.url.hashCode(), 0L);
+    }
+
+    private void startLink(SourceConfig.StreamLink link, long position, boolean autoplay) {
+        if (link.embedded) {
+            startActivity(new Intent(this, EmbedActivity.class).setData(android.net.Uri.parse(link.url)));
+            finish();
+            return;
+        }
+        currentLink = link;
+        savedPosition = position;
+        completed = false;
+        playbackReady = false;
+        lastSkippedTarget = -1L;
+        lastSavedAt = SystemClock.elapsedRealtime();
+        playerStatus.setVisibility(View.GONE);
+        if (player == null) {
+            player = new ExoPlayer.Builder(this).build();
+            playerView.setPlayer(player);
+            player.addListener(new Player.Listener() {
+                @Override public void onPlaybackStateChanged(int state) {
+                    if (state == Player.STATE_READY) playbackReady = true;
+                    if (state == Player.STATE_ENDED) {
+                        completed = true;
+                        savedPosition = 0L;
+                        if (trackHistory) {
+                            WatchHistory.Entry progress = WatchHistory.find(PlayerActivity.this, item);
+                            if (progress != null) {
+                                for (SourceConfig.StreamLink alternative : episodes.get(episodeIndex)) {
+                                    if (alternative.label.equals(progress.episode)) {
+                                        WatchHistory.complete(PlayerActivity.this, item, progress.episode);
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        legacyPrefs().edit().remove(KEY_RESUME_PREFIX + currentLink.url.hashCode()).apply();
+                        maybeQueueNextEpisode();
+                    }
+                    updatePauseIndicator();
+                }
+                @Override public void onPlayWhenReadyChanged(boolean ready, int reason) {
+                    updatePauseIndicator();
+                }
+                @Override public void onPlayerError(PlaybackException error) {
+                    showPlaybackError();
+                }
+            });
+            handler.removeCallbacks(skipWatcher);
+            handler.postDelayed(skipWatcher, 500L);
+        }
+        player.setMediaItem(MediaItem.fromUri(link.url), position);
         player.prepare();
-        player.setPlayWhenReady(playWhenReady);
-        handler.postDelayed(skipWatcher, 500L);
+        player.setPlayWhenReady(autoplay);
+        updatePauseIndicator();
+    }
+
+    private void updatePauseIndicator() {
+        pauseIndicator.setVisibility(player != null && playbackReady && !completed
+                && !player.getPlayWhenReady() && playerDialog == null ? View.VISIBLE : View.GONE);
     }
 
     @Override
-    protected void onSaveInstanceState(Bundle outState) {
-        super.onSaveInstanceState(outState);
-        outState.putLong("position", player == null || completed ? savedPosition : player.getCurrentPosition());
-        outState.putBoolean("playWhenReady", player == null ? playWhenReady : player.getPlayWhenReady());
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        if (currentLink != null) {
+            state.putString("episode", currentLink.episodeKey);
+            state.putString("server", currentLink.server);
+        }
+        state.putLong("position", player == null || completed ? savedPosition : player.getCurrentPosition());
+        state.putBoolean("playWhenReady", player == null ? playWhenReady : player.getPlayWhenReady());
     }
 
     private SharedPreferences legacyPrefs() {
@@ -164,56 +322,209 @@ public final class PlayerActivity extends Activity {
     }
 
     private void saveProgress() {
-        if (watching == null || player == null || !playbackReady || completed || !player.isCurrentMediaItemSeekable()) return;
+        if (!trackHistory || currentLink == null || player == null || !playbackReady || completed
+                || !player.isCurrentMediaItemSeekable()) return;
         long position = player.getCurrentPosition();
-        if (position >= MIN_RESUME_MS) {
-            WatchHistory.save(this, watching, episode, position);
-            legacyPrefs().edit().remove(KEY_RESUME_PREFIX + streamUrl.hashCode()).apply();
+        WatchHistory.Entry previous = WatchHistory.find(this, item);
+        if (position >= MIN_RESUME_MS || (previous != null && currentLink.label.equals(previous.episode))) {
+            WatchHistory.save(this, item, currentLink.label, position);
+            legacyPrefs().edit().remove(KEY_RESUME_PREFIX + currentLink.url.hashCode()).apply();
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (cancelNextEpisode()) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now < backDeadline) {
+            finish();
         } else {
-            WatchHistory.Entry existing = WatchHistory.find(this, watching);
-            if (existing != null && episode.equals(existing.episode)) {
-                WatchHistory.save(this, watching, episode, position);
-            }
+            backDeadline = now + 2_000L;
+            showBanner(getString(R.string.playback_back_again), 2_000L);
         }
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        int code = event.getKeyCode();
+        if (event.getAction() == KeyEvent.ACTION_DOWN && code != KeyEvent.KEYCODE_BACK) backDeadline = 0;
+        boolean select = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER;
+        if (player != null && select) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                if (event.getRepeatCount() == 0) selectHeld = false;
+                else if (!selectHeld && (event.isLongPress()
+                        || event.getEventTime() - event.getDownTime() >= 500L)) {
+                    selectHeld = true;
+                    showPlaybackSettings();
+                }
+            } else if (event.getAction() == KeyEvent.ACTION_UP && !selectHeld && !event.isCanceled()) {
+                togglePlayback();
+            }
+            return true;
+        }
         if (event.getAction() == KeyEvent.ACTION_DOWN && player != null) {
-            int code = event.getKeyCode();
-            if (code == KeyEvent.KEYCODE_MENU) {
+            if (code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_SETTINGS) {
                 if (event.getRepeatCount() == 0) showPlaybackSettings();
                 return true;
             }
-            if (code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) {
-                player.seekTo(player.getCurrentPosition() + 30_000L);
-                showBanner(getString(R.string.quick_skip));
+            if (code == KeyEvent.KEYCODE_DPAD_DOWN && (episodic || episodes.size() > 1)) {
+                if (event.getRepeatCount() == 0 && playerDialog == null) {
+                    clearNextEpisode();
+                    showEpisodes(false);
+                }
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_MEDIA_REWIND) {
+                seekRelative(-10_000L);
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) {
+                seekRelative(10_000L);
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
+                if (event.getRepeatCount() == 0) togglePlayback();
                 return true;
             }
         }
         return super.dispatchKeyEvent(event);
     }
 
+    private boolean selectHeld;
+    private void togglePlayback() {
+        if (cancelNextEpisode()) return;
+        if (completed && !player.isCurrentMediaItemSeekable()) return;
+        if (completed) {
+            clearNextEpisode();
+            completed = false;
+            player.seekTo(0);
+            player.play();
+        } else if (player.getPlayWhenReady()) {
+            player.pause();
+        } else {
+            player.play();
+        }
+    }
+
+    private void seekRelative(long delta) {
+        if (!player.isCurrentMediaItemSeekable()) return;
+        long position = Math.max(0L, player.getCurrentPosition() + delta);
+        long duration = player.getDuration();
+        if (duration != C.TIME_UNSET) position = Math.min(position, duration);
+        player.seekTo(position);
+        showBanner(SkipRanges.formatClock(position));
+    }
+
     private void showPlaybackSettings() {
-        if (player == null) return;
+        if (player == null || playerDialog != null) return;
+        backDeadline = 0;
+        clearNextEpisode();
         List<CharSequence> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
-        labels.add(getString(R.string.skip_ranges_btn));
-        actions.add(this::showSkipRangesMenu);
+        if (episodic || episodes.size() > 1) {
+            labels.add(getString(R.string.choose_episode));
+            actions.add(() -> showEpisodes(false));
+        }
+        if (episodes.get(episodeIndex).size() > 1) {
+            labels.add(getString(R.string.choose_stream));
+            actions.add(this::showServers);
+        }
+        if (player.isCurrentMediaItemSeekable()) {
+            labels.add(getString(R.string.skip_provider_title, source.providerName));
+            actions.add(this::showSkipRangesMenu);
+            labels.add(getString(R.string.play_from_start));
+            actions.add(() -> {
+                completed = false;
+                player.seekTo(0);
+                player.play();
+                saveProgress();
+            });
+        }
+        if (episodes.size() > 1) {
+            boolean enabled = legacyPrefs().getBoolean(AUTO_NEXT, true);
+            labels.add(getString(enabled ? R.string.auto_next_on : R.string.auto_next_off));
+            actions.add(() -> {
+                legacyPrefs().edit().putBoolean(AUTO_NEXT, !enabled).apply();
+                Toast.makeText(this, !enabled ? R.string.auto_next_on : R.string.auto_next_off,
+                        Toast.LENGTH_SHORT).show();
+            });
+        }
         if (player.isCommandAvailable(Player.COMMAND_SET_SPEED_AND_PITCH)) {
             labels.add(getString(androidx.media3.ui.R.string.exo_controls_playback_speed));
             actions.add(this::showPlaybackSpeed);
         }
-        if (player.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS)
-                && player.getCurrentTracks().isTypeSupported(C.TRACK_TYPE_AUDIO)) {
-            String title = getString(androidx.media3.ui.R.string.exo_track_selection_title_audio);
-            labels.add(title);
-            actions.add(() -> new TrackSelectionDialogBuilder(this, title, player, C.TRACK_TYPE_AUDIO)
-                    .setAllowAdaptiveSelections(true)
-                    .build().show());
+        addTrackSetting(labels, actions, C.TRACK_TYPE_AUDIO, androidx.media3.ui.R.string.exo_track_selection_title_audio);
+        addTrackSetting(labels, actions, C.TRACK_TYPE_TEXT, R.string.playback_subtitles);
+        openMenu(R.string.playback_settings, labels.toArray(new CharSequence[0]), -1,
+                choice -> actions.get(choice).run(), null);
+    }
+
+    private void addTrackSetting(List<CharSequence> labels, List<Runnable> actions, int type, int titleId) {
+        if (!player.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS)
+                || !player.getCurrentTracks().isTypeSupported(type)) return;
+        String title = getString(titleId);
+        labels.add(title);
+        actions.add(() -> watchDialog(new TrackSelectionDialogBuilder(this, title, player, type)
+                .setAllowAdaptiveSelections(type == C.TRACK_TYPE_AUDIO)
+                .setShowDisableOption(type == C.TRACK_TYPE_TEXT)
+                .build(), null));
+    }
+
+    private void openMenu(int title, CharSequence[] options, int selected,
+                          java.util.function.IntConsumer action, Runnable cancel) {
+        Dialog dialog = TvMenu.show(this, title, options, selected, action);
+        watchDialog(dialog, cancel);
+    }
+
+    private void watchDialog(Dialog dialog, Runnable cancel) {
+        if (dialog == null) return;
+        playerDialog = dialog;
+        dialog.setOnDismissListener(view -> {
+            if (playerDialog == dialog) playerDialog = null;
+            updatePauseIndicator();
+        });
+        if (cancel != null) dialog.setOnCancelListener(view -> cancel.run());
+        if (!dialog.isShowing()) dialog.show();
+        updatePauseIndicator();
+    }
+
+    private void showEpisodes(boolean initial) {
+        CharSequence[] labels = new CharSequence[episodes.size()];
+        int focus = episodeIndex;
+        WatchHistory.Entry previous = trackHistory ? WatchHistory.find(this, item) : null;
+        for (int i = 0; i < labels.length; i++) {
+            List<SourceConfig.StreamLink> group = episodes.get(i);
+            labels[i] = group.get(0).episodeName;
+            if (initial && previous != null) {
+                for (SourceConfig.StreamLink link : group) {
+                    if (previous.episode.equals(link.label)) {
+                        labels[i] = getString(R.string.episode_resume_at, labels[i],
+                                SkipRanges.formatClock(previous.position));
+                        focus = i;
+                        break;
+                    }
+                }
+            }
         }
-        TvMenu.show(this, R.string.playback_settings, labels.toArray(new CharSequence[0]), -1,
-                choice -> actions.get(choice).run());
+        openMenu(R.string.choose_episode, labels, focus, this::openEpisode, initial ? this::finish : null);
+    }
+
+    private void showServers() {
+        List<SourceConfig.StreamLink> available = episodes.get(episodeIndex);
+        CharSequence[] labels = new CharSequence[available.size()];
+        for (int i = 0; i < labels.length; i++) {
+            SourceConfig.StreamLink link = available.get(i);
+            labels[i] = link.server.isEmpty() ? link.label : link.server;
+        }
+        openMenu(R.string.choose_stream, labels, available.indexOf(currentLink), choice -> {
+            SourceConfig.StreamLink link = available.get(choice);
+            if (link == currentLink) return;
+            long position = player == null ? 0L : player.getCurrentPosition();
+            boolean autoplay = player == null || player.getPlayWhenReady();
+            saveProgress();
+            legacyPrefs().edit().putString(serverPreference(), link.server).apply();
+            startLink(link, position, autoplay);
+        }, null);
     }
 
     private void showPlaybackSpeed() {
@@ -224,8 +535,8 @@ public final class PlayerActivity extends Activity {
             labels[i] = speeds[i] + "×";
             if (speeds[i] == player.getPlaybackParameters().speed) active = i;
         }
-        TvMenu.show(this, androidx.media3.ui.R.string.exo_controls_playback_speed, labels, active,
-                choice -> player.setPlaybackSpeed(speeds[choice]));
+        openMenu(androidx.media3.ui.R.string.exo_controls_playback_speed, labels, active,
+                choice -> player.setPlaybackSpeed(speeds[choice]), null);
     }
 
     private void showSkipRangesMenu() {
@@ -237,20 +548,87 @@ public final class PlayerActivity extends Activity {
             labels[i + 1] = getString(R.string.skip_range_label,
                     SkipRanges.formatClock(range.fromMs), SkipRanges.formatClock(range.toMs));
         }
-        TvMenu.show(this, R.string.skip_ranges_btn, labels, -1, choice ->
-                SkipRangeEditor.show(this, ranges, choice - 1, player.getCurrentPosition(), updated -> {
-                    SourceConfig.saveSkipRangesOverride(this, sourceId, SkipRanges.formatText(updated));
+        openMenu(R.string.skip_ranges_btn, labels, -1, choice ->
+                watchDialog(SkipRangeEditor.show(this, ranges, choice - 1, player.getCurrentPosition(), updated -> {
+                    SourceConfig.saveSkipRangesOverride(this, source.providerId, SkipRanges.formatText(updated));
                     skipRanges = updated;
                     lastSkippedTarget = -1L;
                     Toast.makeText(this, R.string.save, Toast.LENGTH_SHORT).show();
-                }));
+                }), null), null);
+    }
+
+    private int nextCountdown;
+    private boolean nextEpisodeQueued;
+    private final Runnable nextEpisodeTick = new Runnable() {
+        @Override public void run() {
+            if (!started || !completed) return;
+            if (nextCountdown == 0) {
+                clearNextEpisode();
+                openEpisode(episodeIndex + 1);
+            } else {
+                playerStatus.setText(getString(R.string.next_episode_countdown, nextCountdown--));
+                handler.postDelayed(this, 1_000L);
+            }
+        }
+    };
+
+    private void maybeQueueNextEpisode() {
+        if (episodeIndex + 1 >= episodes.size() || !legacyPrefs().getBoolean(AUTO_NEXT, true)
+                || playerDialog != null) return;
+        nextEpisodeQueued = true;
+        nextCountdown = 10;
+        playerStatus.setVisibility(View.VISIBLE);
+        nextEpisodeTick.run();
+    }
+
+    private boolean cancelNextEpisode() {
+        if (!nextEpisodeQueued) return false;
+        clearNextEpisode();
+        showBanner(getString(R.string.next_episode_cancelled));
+        return true;
+    }
+
+    private void clearNextEpisode() {
+        nextEpisodeQueued = false;
+        handler.removeCallbacks(nextEpisodeTick);
+        if (playerStatus != null) playerStatus.setVisibility(View.GONE);
+    }
+
+    private void showPlaybackError() {
+        if (playerDialog != null || isFinishing()) return;
+        playerStatus.setVisibility(View.GONE);
+        boolean alternatives = currentLink != null && episodes.get(episodeIndex).size() > 1;
+        boolean episodeChoice = episodes.size() > 1;
+        List<CharSequence> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        labels.add(getString(R.string.retry_load));
+        actions.add(() -> {
+            if (currentLink == null) resolve();
+            else startLink(currentLink, player.getCurrentPosition(), true);
+        });
+        if (alternatives) {
+            labels.add(getString(R.string.choose_stream));
+            actions.add(this::showServers);
+        }
+        if (episodeChoice) {
+            labels.add(getString(R.string.choose_episode));
+            actions.add(() -> showEpisodes(false));
+        }
+        labels.add(getString(R.string.back_to_detail));
+        actions.add(this::finish);
+        openMenu(R.string.playback_failed, labels.toArray(new CharSequence[0]), -1,
+                choice -> actions.get(choice).run(), this::finish);
     }
 
     private void showBanner(String text) {
+        showBanner(text, 2_500L);
+    }
+
+    private void showBanner(String text, long duration) {
         skipBanner.setText(text);
         skipBanner.setVisibility(View.VISIBLE);
         handler.removeCallbacks(hideBanner);
-        handler.postDelayed(hideBanner, 2500L);
+        handler.postDelayed(hideBanner, duration);
     }
 
     private final Runnable hideBanner = () -> {
@@ -266,6 +644,8 @@ public final class PlayerActivity extends Activity {
     @Override
     protected void onStop() {
         super.onStop();
+        started = false;
+        clearNextEpisode();
         handler.removeCallbacksAndMessages(null);
         if (player != null) {
             saveProgress();

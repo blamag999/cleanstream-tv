@@ -3,6 +3,8 @@ package com.cleanyourtv.stream;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Bundle;
+import android.graphics.Rect;
+import android.view.KeyEvent;
 import android.os.Handler;
 import android.os.Looper;
 import android.content.Context;
@@ -40,6 +42,7 @@ import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
 
+    private static final String HIDDEN_MOVIE_SOURCES = "hidden_movie_sources";
     private static final ExecutorService IO = Executors.newFixedThreadPool(3);
     private static final Pattern ACCENTS = Pattern.compile("\\p{M}+");
     private final Runnable submitGlobalSearch = this::searchAllSources;
@@ -48,6 +51,8 @@ public final class MainActivity extends Activity {
     private final List<SourceConfig.MediaItem> loadedItems = new ArrayList<>();
     private final Set<String> loadedIds = new HashSet<>();
     private List<SourceConfig.Source> sources = new ArrayList<>();
+    private List<SourceConfig.Source> sidebarSources = new ArrayList<>();
+    private Set<String> hiddenMovieSources;
     private SourceConfig.Source selected;
     private String query = "";
     private boolean globalSearch;
@@ -77,6 +82,8 @@ public final class MainActivity extends Activity {
         focusedTitle = findViewById(R.id.focusedTitle);
         grid.getViewTreeObserver().addOnGlobalFocusChangeListener(gridFocusListener);
         sidebar = findViewById(R.id.categorySidebar);
+        hiddenMovieSources = new HashSet<>(getSharedPreferences(SourceConfig.PREFS, MODE_PRIVATE)
+                .getStringSet(HIDDEN_MOVIE_SOURCES, java.util.Collections.emptySet()));
         searchField = findViewById(R.id.searchField);
         moreButton = findViewById(R.id.btnLoadMore);
         searchField.addTextChangedListener(new TextWatcher() {
@@ -115,12 +122,13 @@ public final class MainActivity extends Activity {
 
     private void rebuildSidebar() {
         sidebar.removeAllViews();
+        sidebarSources = visibleSidebarSources();
         addSidebarRow(getString(R.string.continue_watching), this::selectHistory);
         addSidebarRow(getString(R.string.global_search), () -> {
             if (!globalSearch) selectGlobalSearch();
             searchField.requestFocus();
         });
-        for (SourceConfig.Source source : sources) {
+        for (SourceConfig.Source source : sidebarSources) {
             addSidebarRow(categoryName(source), () -> {
                 if (globalSearch || historyMode || selected != source) selectCategory(source);
             });
@@ -135,7 +143,6 @@ public final class MainActivity extends Activity {
         row.setPadding(dp(10), 0, dp(8), 0);
         row.setSingleLine(false);
         row.setId(View.generateViewId());
-        row.setNextFocusRightId(R.id.searchField);
         row.setMaxLines(2);
         row.setEllipsize(TextUtils.TruncateAt.END);
         row.setOnClickListener(v -> action.run());
@@ -146,11 +153,12 @@ public final class MainActivity extends Activity {
     }
 
     private void updateSidebarSelection() {
-        int selectedRow = historyMode ? 0 : globalSearch ? 1 : sources.indexOf(selected) + 2;
+        int selectedIndex = sidebarSources.indexOf(selected);
+        int selectedRow = historyMode ? 0 : globalSearch ? 1 : selectedIndex < 0 ? -1 : selectedIndex + 2;
         for (int i = 0; i < sidebar.getChildCount(); i++) {
             View row = sidebar.getChildAt(i);
             row.setSelected(i == selectedRow);
-            if (i == selectedRow) searchField.setNextFocusLeftId(row.getId());
+            if (i == selectedRow && globalSearch) searchField.setNextFocusLeftId(row.getId());
         }
     }
 
@@ -163,12 +171,10 @@ public final class MainActivity extends Activity {
     private void onQueryChanged(String text) {
         if (query.equals(text)) return;
         query = text;
-        if (!globalSearch) {
-            if (historyMode) renderHistory();
-            else renderCategory();
-            if (adapter != null && adapter.getItemCount() > 0) grid.scrollToPosition(0);
-            return;
-        }
+        if (globalSearch) refreshGlobalSearch();
+    }
+
+    private void refreshGlobalSearch() {
         ++loadGeneration;
         main.removeCallbacks(submitGlobalSearch);
         adapter.setItems(new ArrayList<>());
@@ -177,20 +183,20 @@ public final class MainActivity extends Activity {
         if (!query.isEmpty()) main.postDelayed(submitGlobalSearch, 350);
     }
 
-    private void clearSearchField(int hint, String category) {
+    private void clearSearchField() {
         main.removeCallbacks(submitGlobalSearch);
         query = "";
         updatingSearchField = true;
         searchField.setText("");
         updatingSearchField = false;
-        searchField.setHint(category == null ? getString(hint) : getString(hint, category));
+        searchField.setHint(R.string.global_search_hint);
     }
 
     private void selectGlobalSearch() {
         ++loadGeneration;
         globalSearch = true;
         historyMode = false;
-        clearSearchField(R.string.global_search_hint, null);
+        clearSearchField();
         updateSidebarSelection();
         moreButton.setVisibility(View.GONE);
         grid.setLayoutManager(new GridLayoutManager(this, columnCount(false)));
@@ -199,6 +205,7 @@ public final class MainActivity extends Activity {
         updateFocusedTitle(grid.findFocus());
         statusText.setText(R.string.global_search_hint);
         statusText.setVisibility(View.VISIBLE);
+        searchField.setVisibility(View.VISIBLE);
         searchField.setEnabled(true);
     }
 
@@ -207,14 +214,14 @@ public final class MainActivity extends Activity {
         ++loadGeneration;
         historyMode = true;
         globalSearch = false;
-        clearSearchField(R.string.category_search_hint, getString(R.string.continue_watching));
+        clearSearchField();
         updateSidebarSelection();
         moreButton.setVisibility(View.GONE);
         grid.setLayoutManager(new GridLayoutManager(this, gridWidthDp() >= 520 ? 2 : 1));
         adapter = new MediaAdapter(null, false, true);
         grid.setAdapter(adapter);
         updateFocusedTitle(grid.findFocus());
-        searchField.setEnabled(true);
+        searchField.setVisibility(View.GONE);
         renderHistory();
     }
 
@@ -226,23 +233,32 @@ public final class MainActivity extends Activity {
         for (WatchHistory.Entry entry : WatchHistory.list(this)) {
             if (enabledSources.contains(entry.item.sourceId)) items.add(entry.item);
         }
-        List<SourceConfig.MediaItem> results = filterByName(items, query);
-        adapter.setItems(results);
-        statusText.setText(query.isEmpty() ? R.string.continue_watching_empty : R.string.no_search_matches);
-        statusText.setVisibility(results.isEmpty() ? View.VISIBLE : View.GONE);
+        adapter.setItems(items);
+        statusText.setText(R.string.continue_watching_empty);
+        statusText.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
     private void searchAllSources() {
         if (!globalSearch || query.isEmpty()) return;
         int generation = ++loadGeneration;
         String text = query;
-        List<SourceConfig.Source> candidates = new ArrayList<>(sources);
+        List<SourceConfig.Source> candidates = visibleSidebarSources();
+        Set<String> partiallyHiddenProviders = new HashSet<>();
+        Set<String> partiallyHiddenDetails = new HashSet<>();
+        for (SourceConfig.Source source : sources) {
+            if ("json_api".equals(source.type) && hiddenMovieSources.contains(source.id)) {
+                partiallyHiddenProviders.add(source.providerId);
+                if (!source.detailUrl.isEmpty()) partiallyHiddenDetails.add(source.detailUrl);
+            }
+        }
         candidates.sort((left, right) -> Boolean.compare(left.searchUrl.isEmpty(), right.searchUrl.isEmpty()));
         IO.execute(() -> {
             Set<String> visitedApis = new HashSet<>();
             Set<String> searchableCatalogs = new HashSet<>();
             for (SourceConfig.Source source : candidates) {
-                if (!source.searchUrl.isEmpty()) searchableCatalogs.add(source.detailUrl);
+                if (canUseSearchApi(source, partiallyHiddenProviders, partiallyHiddenDetails)) {
+                    searchableCatalogs.add(source.detailUrl);
+                }
             }
             List<SourceConfig.MediaItem> matches = new ArrayList<>();
             boolean succeeded = false;
@@ -250,7 +266,7 @@ public final class MainActivity extends Activity {
                 if (generation != loadGeneration) return;
                 try {
                     List<SourceConfig.MediaItem> found;
-                    if (!source.searchUrl.isEmpty()) {
+                    if (canUseSearchApi(source, partiallyHiddenProviders, partiallyHiddenDetails)) {
                         if (!visitedApis.add(source.searchUrl)) continue;
                         found = SourceConfig.searchItems(source, text);
                     } else if ("m3u".equals(source.type) || !searchableCatalogs.contains(source.detailUrl)) {
@@ -285,6 +301,14 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private static boolean canUseSearchApi(SourceConfig.Source source, Set<String> hiddenProviders,
+                                           Set<String> hiddenDetails) {
+        // Provider-wide search APIs can return titles from a hidden sibling catalog.
+        return !source.searchUrl.isEmpty()
+                && !hiddenProviders.contains(source.providerId)
+                && !hiddenDetails.contains(source.detailUrl);
+    }
+
     private static String searchable(String value) {
         return ACCENTS.matcher(Normalizer.normalize(value.toLowerCase(Locale.ROOT),
                 Normalizer.Form.NFD)).replaceAll("").replace('đ', 'd');
@@ -301,30 +325,94 @@ public final class MainActivity extends Activity {
 
     private void renderCategory() {
         if (adapter == null || globalSearch || historyMode) return;
-        List<SourceConfig.MediaItem> results = filterByName(loadedItems, query);
+        List<SourceConfig.MediaItem> results = new ArrayList<>(loadedItems);
         adapter.setItems(results);
         updateMoreButton();
         if (!results.isEmpty()) {
             statusText.setVisibility(View.GONE);
         } else {
             statusText.setVisibility(View.VISIBLE);
-            statusText.setText(loading ? R.string.loading : query.isEmpty() ? R.string.empty_list
-                    : hasMore ? R.string.category_search_empty_more : R.string.no_search_matches);
+            statusText.setText(loading ? R.string.loading : R.string.empty_list);
         }
     }
 
     private void showSettings() {
         TvMenu.show(this, R.string.btn_config, new CharSequence[] {
+                getString(R.string.movie_sources_settings),
                 getString(R.string.btn_refresh),
                 getString(R.string.sources_url_title),
                 getString(R.string.check_app_update)
         }, -1, choice -> {
             switch (choice) {
-                case 0: reloadSources(); break;
-                case 1: showSourcesUrlDialog(); break;
-                case 2: AppUpdate.check(this); break;
+                case 0: showMovieSourceVisibility(); break;
+                case 1: reloadSources(); break;
+                case 2: showSourcesUrlDialog(); break;
+                case 3: AppUpdate.check(this); break;
             }
         });
+    }
+
+    private List<SourceConfig.Source> visibleSidebarSources() {
+        List<SourceConfig.Source> visible = new ArrayList<>();
+        for (SourceConfig.Source source : sources) {
+            if (!"json_api".equals(source.type) || !hiddenMovieSources.contains(source.id)) visible.add(source);
+        }
+        return visible;
+    }
+
+    private void showMovieSourceVisibility() {
+        List<SourceConfig.Source> movieSources = new ArrayList<>();
+        for (SourceConfig.Source source : sources) {
+            if ("json_api".equals(source.type)) movieSources.add(source);
+        }
+        if (movieSources.isEmpty()) {
+            Toast.makeText(this, R.string.no_movie_sources, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        CharSequence[] labels = new CharSequence[movieSources.size()];
+        boolean[] checked = new boolean[movieSources.size()];
+        for (int i = 0; i < movieSources.size(); i++) {
+            SourceConfig.Source source = movieSources.get(i);
+            labels[i] = categoryName(source);
+            checked[i] = !hiddenMovieSources.contains(source.id);
+        }
+        Set<String> changes = new HashSet<>(hiddenMovieSources);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.movie_sources_settings)
+                .setMultiChoiceItems(labels, checked, (dialog, which, visible) -> {
+                    String id = movieSources.get(which).id;
+                    if (visible) changes.remove(id);
+                    else changes.add(id);
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.save, (dialog, which) -> {
+                    if (changes.equals(hiddenMovieSources)) return;
+                    hiddenMovieSources = changes;
+                    getSharedPreferences(SourceConfig.PREFS, MODE_PRIVATE).edit()
+                            .putStringSet(HIDDEN_MOVIE_SOURCES, new HashSet<>(changes)).apply();
+                    rebuildSidebar();
+                    if (globalSearch) {
+                        refreshGlobalSearch();
+                    } else if (!historyMode && !sidebarSources.contains(selected)) {
+                        openVisibleCategory(null);
+                    }
+                })
+                .show();
+    }
+
+    private void openVisibleCategory(String preferredId) {
+        for (SourceConfig.Source source : sidebarSources) {
+            if (source.id.equals(preferredId)) {
+                selectCategory(source);
+                return;
+            }
+        }
+        if (sidebarSources.isEmpty()) {
+            selected = null;
+            selectGlobalSearch();
+        } else {
+            selectCategory(sidebarSources.get(0));
+        }
     }
 
     private void reloadSources() {
@@ -338,6 +426,7 @@ public final class MainActivity extends Activity {
         sidebar.removeAllViews();
         focusedTitle.setText(null);
         searchField.setEnabled(false);
+        searchField.setVisibility(View.GONE);
         moreButton.setVisibility(View.GONE);
         statusText.setText(R.string.loading);
         statusText.setVisibility(View.VISIBLE);
@@ -353,23 +442,15 @@ public final class MainActivity extends Activity {
                     statusText.setText(R.string.empty_list);
                     return;
                 }
-                SourceConfig.Source restored = sources.get(0);
-                for (SourceConfig.Source source : sources) {
-                    if (source.id.equals(categoryId)) {
-                        restored = source;
-                        break;
-                    }
-                }
-                selected = restored;
+                selected = null;
                 rebuildSidebar();
                 if (restoreHistory) {
                     selectHistory();
-                    searchField.setText(previousQuery);
                 } else if (restoreGlobal) {
                     selectGlobalSearch();
                     searchField.setText(previousQuery);
                 } else {
-                    selectCategory(restored);
+                    openVisibleCategory(categoryId);
                 }
             });
         });
@@ -381,7 +462,7 @@ public final class MainActivity extends Activity {
         globalSearch = false;
         historyMode = false;
         pageFailed = false;
-        clearSearchField(R.string.category_search_hint, categoryName(source));
+        clearSearchField();
         updateSidebarSelection();
         loadedItems.clear();
         loadedIds.clear();
@@ -393,7 +474,7 @@ public final class MainActivity extends Activity {
         adapter = new MediaAdapter(source, live, false);
         grid.setAdapter(adapter);
         updateFocusedTitle(grid.findFocus());
-        searchField.setEnabled(true);
+        searchField.setVisibility(View.GONE);
         loadPage();
     }
 
@@ -452,12 +533,53 @@ public final class MainActivity extends Activity {
     }
 
     private void updateMoreButton() {
-        boolean emptyFilter = !globalSearch && !historyMode && !query.isEmpty() && hasMore
-                && adapter != null && adapter.getItemCount() == 0;
-        boolean show = !loading && (pageFailed || emptyFilter);
-        if (!show && moreButton.hasFocus()) searchField.requestFocus();
+        boolean show = !loading && pageFailed;
+        if (!show && moreButton.hasFocus()) {
+            View row = sidebar.getChildAt(sidebarSources.indexOf(selected) + 2);
+            if (row != null) row.requestFocus();
+        }
         moreButton.setVisibility(show ? View.VISIBLE : View.GONE);
-        moreButton.setText(pageFailed ? R.string.retry_load : R.string.search_next_page);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            View focused = getCurrentFocus();
+            if (focused != null && event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT
+                    && focused.getParent() == sidebar && focusClosest(grid, focused, true)) {
+                return true;
+            }
+            if (focused != null && event.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT) {
+                RecyclerView.ViewHolder holder = grid.findContainingViewHolder(focused);
+                if (holder != null && isFirstColumn(holder.itemView)
+                        && focusClosest(sidebar, holder.itemView, false)) return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    private boolean focusClosest(ViewGroup target, View from, boolean firstColumn) {
+        Rect current = new Rect();
+        if (!from.getGlobalVisibleRect(current)) return false;
+        Rect bounds = new Rect();
+        View nearest = null;
+        int distance = Integer.MAX_VALUE;
+        for (int i = 0; i < target.getChildCount(); i++) {
+            View candidate = target.getChildAt(i);
+            if (!candidate.isFocusable() || !candidate.getGlobalVisibleRect(bounds)
+                    || (firstColumn && !isFirstColumn(candidate))) continue;
+            int delta = Math.abs(current.centerY() - bounds.centerY());
+            if (delta < distance) {
+                distance = delta;
+                nearest = candidate;
+            }
+        }
+        return nearest != null && nearest.requestFocus();
+    }
+
+    private boolean isFirstColumn(View card) {
+        return card.getLayoutParams() instanceof GridLayoutManager.LayoutParams
+                && ((GridLayoutManager.LayoutParams) card.getLayoutParams()).getSpanIndex() == 0;
     }
 
     private void updateFocusedTitle(View focus) {
@@ -600,7 +722,7 @@ public final class MainActivity extends Activity {
             }
             ImageLoader.load(holder.poster, item.poster);
             holder.itemView.setOnClickListener(destination == null ? null
-                    : v -> DetailActivity.launch(MainActivity.this, destination, item, history != null));
+                    : v -> PlayerActivity.launch(MainActivity.this, destination, item));
         }
 
         @Override

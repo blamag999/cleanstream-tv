@@ -18,9 +18,9 @@ import java.util.function.IntConsumer;
 final class TvMenu {
     private TvMenu() {}
 
-    static void show(Activity activity, int title, CharSequence[] options, int selected,
+    static Dialog show(Activity activity, int title, CharSequence[] options, int selected,
                      IntConsumer onSelect) {
-        if (options.length == 0) return;
+        if (options.length == 0) return null;
         Dialog dialog = new Dialog(activity);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         ScrollView scroll = new ScrollView(activity);
@@ -70,6 +70,7 @@ final class TvMenu {
         int maxHeight = activity.getResources().getConfiguration().screenHeightDp - 48;
         window.setLayout(dp(activity, width), dp(activity, Math.min(height, maxHeight)));
         if (initial != null) initial.requestFocus();
+        return dialog;
     }
 
     static View insetInput(Activity activity, View input) {

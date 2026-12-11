@@ -27,7 +27,7 @@ final class SkipRangeEditor {
 
     private SkipRangeEditor() {}
 
-    static void show(Activity activity, List<SkipRanges.Range> ranges, int index, long position,
+    static AlertDialog show(Activity activity, List<SkipRanges.Range> ranges, int index, long position,
                      Consumer<List<SkipRanges.Range>> onSave) {
         boolean editing = index >= 0;
         SkipRanges.Range range = editing ? ranges.get(index) : null;
@@ -75,6 +75,7 @@ final class SkipRangeEditor {
             dialog.dismiss();
         });
         fields[editing ? 0 : FIELD_COUNT + 1].requestFocus();
+        return dialog;
     }
 
     private static void addRow(Activity activity, LinearLayout form, EditText[] fields, int offset,

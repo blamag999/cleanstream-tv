@@ -115,12 +115,21 @@ public final class EmbedActivity extends Activity {
         callback.onCustomViewHidden();
     }
 
+    private long backDeadline;
+
     @Override
     public void onBackPressed() {
         if (fullscreen != null) {
             closeFullscreen();
+            backDeadline = 0L;
+            return;
+        }
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now < backDeadline) {
+            finish();
         } else {
-            super.onBackPressed();
+            backDeadline = now + 2_000L;
+            Toast.makeText(this, R.string.playback_back_again, Toast.LENGTH_SHORT).show();
         }
     }
 

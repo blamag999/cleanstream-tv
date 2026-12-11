@@ -10,9 +10,28 @@
         android:id="@+id/playerView"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        app:use_controller="true"
-        app:show_timeout="3500"
+        android:focusable="true"
+        app:use_controller="false"
         app:resize_mode="fit" />
+
+    <ImageView
+        android:id="@+id/pauseIndicator"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:layout_gravity="center"
+        android:background="@drawable/pill_bg"
+        android:padding="15dp"
+        android:src="@drawable/ic_playback_paused"
+        android:contentDescription="@string/playback_paused"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/playerStatus"
+        style="@style/PillButton"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="28dp"
+        android:focusable="false"
+        android:visibility="gone" />
 
     <TextView
         android:id="@+id/skipBanner"

@@ -17,6 +17,8 @@ import java.net.URL;
 import android.net.Uri;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -27,6 +29,8 @@ public final class SourceConfig {
     public static final String PREFS = "cleanstream_prefs";
     public static final String KEY_SOURCES_URL = "sources_url";
     private static final String KEY_SKIP_PREFIX = "skip_override_";
+    private static final Pattern EPISODE_NUMBER = Pattern.compile(
+            "^(?:(?:tap|episode|ep)[- _]*)?0*([0-9]{1,8})$");
     private static final Pattern M3U_ATTR = Pattern.compile("([a-zA-Z0-9_-]+)=\"([^\"]*)\"");
 
     public static final class Source {
@@ -38,12 +42,15 @@ public final class SourceConfig {
         public final String catalogUrl;
         public final String searchUrl;
         public final String detailUrl;
+        public final String providerId;
+        public final String providerName;
+        public final boolean series;
         public final JSONObject fields;
         public final List<SkipRanges.Range> defaultSkipRanges;
 
         Source(String id, String name, String type, String url, String baseUrl,
                String catalogUrl, String searchUrl, String detailUrl, JSONObject fields,
-               List<SkipRanges.Range> defaultSkipRanges) {
+               List<SkipRanges.Range> defaultSkipRanges, String providerId, String providerName, boolean series) {
             this.id = id;
             this.name = name;
             this.type = type;
@@ -54,6 +61,9 @@ public final class SourceConfig {
             this.detailUrl = detailUrl;
             this.fields = fields != null ? fields : new JSONObject();
             this.defaultSkipRanges = defaultSkipRanges;
+            this.providerId = providerId;
+            this.providerName = providerName;
+            this.series = series;
         }
     }
 
@@ -79,15 +89,21 @@ public final class SourceConfig {
         public final String label;
         public final String url;
         public final boolean embedded;
+        public final String episodeKey;
+        public final String episodeName;
+        public final String server;
 
         StreamLink(String label, String url) {
-            this(label, url, false);
+            this(label, url, false, "full", label, label);
         }
 
-        StreamLink(String label, String url, boolean embedded) {
+        StreamLink(String label, String url, boolean embedded, String episodeKey, String episodeName, String server) {
             this.label = label;
             this.url = url;
             this.embedded = embedded;
+            this.episodeKey = episodeKey;
+            this.episodeName = episodeName;
+            this.server = server;
         }
     }
 
@@ -96,12 +112,14 @@ public final class SourceConfig {
         public final String poster;
         public final String summary;
         public final List<StreamLink> links;
+        public final boolean episodic;
 
-        public DetailResult(String title, String poster, String summary, List<StreamLink> links) {
+        public DetailResult(String title, String poster, String summary, List<StreamLink> links, boolean episodic) {
             this.title = title;
             this.poster = poster;
             this.summary = summary;
             this.links = links;
+            this.episodic = episodic;
         }
     }
 
@@ -116,8 +134,10 @@ public final class SourceConfig {
                 .edit().putString(KEY_SOURCES_URL, url == null ? "" : url.trim()).apply();
     }
 
-    static List<SkipRanges.Range> effectiveSkipRanges(Context ctx, String sourceId, List<SkipRanges.Range> defaults) {
+    static List<SkipRanges.Range> effectiveSkipRanges(Context ctx, String sourceId, String providerId, List<SkipRanges.Range> defaults) {
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String providerKey = "skip_provider_" + providerId;
+        if (prefs.contains(providerKey)) return SkipRanges.parseText(prefs.getString(providerKey, ""));
         String key = KEY_SKIP_PREFIX + sourceId;
         if (prefs.contains(key)) {
             return SkipRanges.parseText(prefs.getString(key, ""));
@@ -125,9 +145,9 @@ public final class SourceConfig {
         return defaults;
     }
 
-    public static void saveSkipRangesOverride(Context ctx, String sourceId, String rawText) {
+    public static void saveSkipRangesOverride(Context ctx, String providerId, String rawText) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().putString(KEY_SKIP_PREFIX + sourceId, rawText == null ? "" : rawText.trim()).apply();
+                .edit().putString("skip_provider_" + providerId, rawText == null ? "" : rawText.trim()).apply();
     }
 
     public static List<Source> loadSources(Context ctx) {
@@ -168,7 +188,10 @@ public final class SourceConfig {
                         s.optString("searchUrl", ""),
                         s.optString("detailUrl", ""),
                         s.optJSONObject("fields"),
-                        ranges
+                        ranges,
+                        s.optString("providerId", s.optString("id", "src-" + i)),
+                        s.optString("providerName", s.optString("name", "Source " + (i + 1))),
+                        s.optBoolean("series", false)
                 ));
             }
         } catch (Exception ignored) {
@@ -199,7 +222,7 @@ public final class SourceConfig {
             if (item.directStreamUrl != null && !item.directStreamUrl.isEmpty()) {
                 links.add(new StreamLink(item.title, item.directStreamUrl));
             }
-            return new DetailResult(item.title, item.poster, item.summary, links);
+            return new DetailResult(item.title, item.poster, item.summary, links, source.series);
         }
         String url = source.detailUrl.replace("{id}", item.id);
         String body = httpGet(url);
@@ -231,11 +254,11 @@ public final class SourceConfig {
                         for (int j = 0; j < serverData.length(); j++) {
                             JSONObject ep = serverData.optJSONObject(j);
                             if (ep == null) continue;
-                            addEpisode(links, ep, srv + " · " + stringAt(ep, epTitleKey, "Tập " + (j + 1)),
+                            addEpisode(links, ep, stringAt(ep, epTitleKey, "Tập " + (j + 1)), srv,
                                     streamKey, f.optString("embedUrl"));
                         }
                     } else {
-                        addEpisode(links, entry, stringAt(entry, epTitleKey, "Link " + (i + 1)),
+                        addEpisode(links, entry, stringAt(entry, epTitleKey, "Tập " + (i + 1)), "",
                                 streamKey, f.optString("embedUrl"));
                     }
                 }
@@ -243,21 +266,50 @@ public final class SourceConfig {
                 String direct = stringAt(root, streamKey, item.directStreamUrl);
                 if (!direct.isEmpty()) links.add(new StreamLink(title, direct));
             }
-            return new DetailResult(title, poster, summary, links);
+            String mediaType = root.optString("type");
+            JSONObject tmdb = root.optJSONObject("tmdb");
+            boolean episodic = source.series || "series".equals(mediaType) || "tvshows".equals(mediaType)
+                    || (tmdb != null && "tv".equals(tmdb.optString("type")))
+                    || root.optInt("episode_total") > 1 || root.optInt("total_episodes") > 1;
+            return new DetailResult(title, poster, summary, links, episodic);
         } catch (Exception e) {
-            return new DetailResult(item.title, item.poster, item.summary, links);
+            return new DetailResult(item.title, item.poster, item.summary, links, source.series);
         }
     }
 
-    private static void addEpisode(List<StreamLink> links, JSONObject episode, String label,
+    static String episodeKey(String slug, String name) {
+        String key = slug.trim().toLowerCase(java.util.Locale.ROOT);
+        String episodeName = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "").trim().toLowerCase(java.util.Locale.ROOT);
+        Matcher numbered = EPISODE_NUMBER.matcher(episodeName);
+        if (numbered.matches()) return numbered.group(1);
+        numbered = EPISODE_NUMBER.matcher(key);
+        return numbered.matches() ? numbered.group(1) : key;
+    }
+
+    static List<List<StreamLink>> groupEpisodes(List<StreamLink> links) {
+        LinkedHashMap<String, List<StreamLink>> episodes = new LinkedHashMap<>();
+        for (StreamLink link : links) {
+            episodes.computeIfAbsent(link.episodeKey, key -> new ArrayList<>()).add(link);
+        }
+        List<List<StreamLink>> grouped = new ArrayList<>(episodes.values());
+        if (episodes.keySet().stream().allMatch(key -> key.matches("[0-9]{1,8}"))) {
+            grouped.sort(Comparator.comparingInt(group -> Integer.parseInt(group.get(0).episodeKey)));
+        }
+        return grouped;
+    }
+
+    private static void addEpisode(List<StreamLink> links, JSONObject episode, String name, String server,
                                    String streamKey, String embedKey) {
+        String label = server.isEmpty() ? name : server + " · " + name;
+        String key = episodeKey(stringAt(episode, "slug", name), name);
         String direct = stringAt(episode, streamKey, "");
         if (!direct.isEmpty()) {
-            links.add(new StreamLink(label, direct));
+            links.add(new StreamLink(label, direct, false, key, name, server));
             return;
         }
         String embed = stringAt(episode, embedKey, "");
-        if ("https".equals(Uri.parse(embed).getScheme())) links.add(new StreamLink(label, embed, true));
+        if ("https".equals(Uri.parse(embed).getScheme())) links.add(new StreamLink(label, embed, true, key, name, server));
     }
 
     private static List<MediaItem> parseM3u(String text, String sourceId) {

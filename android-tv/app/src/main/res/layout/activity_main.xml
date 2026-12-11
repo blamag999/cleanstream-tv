@@ -75,7 +75,7 @@
                     android:imeOptions="actionSearch|flagNoExtractUi"
                     android:textColorHint="@color/pill_text"
                     android:hint="@string/search_hint"
-                    android:enabled="false" />
+                    android:enabled="false" android:visibility="gone" />
 
                 <TextView
                     android:id="@+id/btnLoadMore"

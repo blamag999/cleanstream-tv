@@ -53,7 +53,9 @@
         "episodes": "episodes",
         "episodeTitle": "name",
         "streamUrl": "link_m3u8"
-      }
+      },
+      "providerId": "kkphim",
+      "providerName": "KKPhim"
     },
     {
       "id": "kkphim-phim-bo",
@@ -75,7 +77,10 @@
         "episodes": "episodes",
         "episodeTitle": "name",
         "streamUrl": "link_m3u8"
-      }
+      },
+      "providerId": "kkphim",
+      "providerName": "KKPhim",
+      "series": true
     },
     {
       "id": "kkphim-hoat-hinh",
@@ -97,7 +102,9 @@
         "episodes": "episodes",
         "episodeTitle": "name",
         "streamUrl": "link_m3u8"
-      }
+      },
+      "providerId": "kkphim",
+      "providerName": "KKPhim"
     },
     {
       "id": "kkphim-tv-shows",
@@ -119,7 +126,10 @@
         "episodes": "episodes",
         "episodeTitle": "name",
         "streamUrl": "link_m3u8"
-      }
+      },
+      "providerId": "kkphim",
+      "providerName": "KKPhim",
+      "series": true
     },
     {
       "id": "kkphim-phim-chieu-rap",
@@ -141,7 +151,9 @@
         "episodes": "episodes",
         "episodeTitle": "name",
         "streamUrl": "link_m3u8"
-      }
+      },
+      "providerId": "kkphim",
+      "providerName": "KKPhim"
     },
     {
       "id": "nguonc-phim-le",
@@ -167,7 +179,9 @@
         "embedUrl": "embed"
       },
       "pageSize": 10,
-      "searchUrl": "https://phim.nguonc.com/api/films/search?keyword={query}&page=1"
+      "searchUrl": "https://phim.nguonc.com/api/films/search?keyword={query}&page=1",
+      "providerId": "nguonc",
+      "providerName": "NguonC"
     },
     {
       "id": "nguonc-phim-bo",
@@ -192,7 +206,10 @@
         "streamUrl": "m3u8",
         "embedUrl": "embed"
       },
-      "pageSize": 10
+      "pageSize": 10,
+      "providerId": "nguonc",
+      "providerName": "NguonC",
+      "series": true
     },
     {
       "id": "phim4k-phim-le",
@@ -216,7 +233,9 @@
         "streamUrl": "link_m3u8",
         "embedUrl": "link_embed"
       },
-      "searchUrl": "https://vsmov.com/api/tim-kiem?keyword={query}&page=1"
+      "searchUrl": "https://vsmov.com/api/tim-kiem?keyword={query}&page=1",
+      "providerId": "phim4k",
+      "providerName": "Phim4K"
     },
     {
       "id": "phim4k-phim-bo",
@@ -239,7 +258,10 @@
         "episodes": "episodes",
         "streamUrl": "link_m3u8",
         "embedUrl": "link_embed"
-      }
+      },
+      "providerId": "phim4k",
+      "providerName": "Phim4K",
+      "series": true
     }
   ]
 }
