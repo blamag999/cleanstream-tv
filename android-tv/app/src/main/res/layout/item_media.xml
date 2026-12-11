@@ -14,7 +14,8 @@
         android:id="@+id/poster"
         android:layout_width="match_parent"
         android:layout_height="156dp"
-        android:scaleType="centerCrop"
+        android:scaleType="fitCenter"
+        android:padding="22dp"
         android:background="#FF11151C"
         android:contentDescription="@null" />
 
