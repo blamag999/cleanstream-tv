@@ -11,7 +11,8 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:focusable="true"
-        app:use_controller="false"
+        app:use_controller="true"
+        app:show_timeout="5000"
         app:resize_mode="fit" />
 
     <ImageView

@@ -11,6 +11,9 @@ import android.os.SystemClock;
 import android.app.Dialog;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -57,6 +60,8 @@ public final class PlayerActivity extends Activity {
     private String restoredServer;
     private long backDeadline;
     private PlayerView playerView;
+    private ViewGroup bottomControls;
+    private View playPauseControl;
     private View pauseIndicator;
     private TextView playerStatus;
     private long savedPosition;
@@ -134,7 +139,10 @@ public final class PlayerActivity extends Activity {
         playerView = findViewById(R.id.playerView);
         pauseIndicator = findViewById(R.id.pauseIndicator);
         playerStatus = findViewById(R.id.playerStatus);
-        playerView.setOnClickListener(v -> { if (player != null) togglePlayback(); });
+        configureBottomControls();
+        playerView.setOnClickListener(v -> {
+            if (player != null) revealControls();
+        });
         playerView.setOnLongClickListener(v -> {
             showPlaybackSettings();
             return true;
@@ -147,6 +155,45 @@ public final class PlayerActivity extends Activity {
             savedPosition = state.getLong("position");
             playWhenReady = state.getBoolean("playWhenReady", true);
         }
+    }
+
+    private void configureBottomControls() {
+        bottomControls = playerView.findViewById(androidx.media3.ui.R.id.exo_bottom_bar);
+        View transport = playerView.findViewById(androidx.media3.ui.R.id.exo_center_controls);
+        playPauseControl = playerView.findViewById(androidx.media3.ui.R.id.exo_play_pause);
+        if (bottomControls instanceof FrameLayout && transport != null) {
+            // Reuse the Media3 buttons and their listeners, with all controls in the bottom bar.
+            ((ViewGroup) transport.getParent()).removeView(transport);
+            transport.setPadding(0, 0, 0, 0);
+            if (transport instanceof ViewGroup) {
+                ViewGroup buttons = (ViewGroup) transport;
+                int size = Math.round(44 * getResources().getDisplayMetrics().density);
+                for (int i = 0; i < buttons.getChildCount(); i++) {
+                    View button = buttons.getChildAt(i);
+                    ViewGroup.LayoutParams layout = button.getLayoutParams();
+                    layout.width = size;
+                    layout.height = size;
+                    button.setLayoutParams(layout);
+                }
+            }
+            bottomControls.addView(transport, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+        }
+        View backdrop = playerView.findViewById(androidx.media3.ui.R.id.exo_controls_background);
+        if (backdrop != null) backdrop.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        View settings = playerView.findViewById(androidx.media3.ui.R.id.exo_settings);
+        if (settings != null) settings.setOnClickListener(v -> showPlaybackSettings());
+        playerView.setShowPreviousButton(false);
+        playerView.setShowNextButton(false);
+    }
+
+    private void revealControls() {
+        playerView.showController();
+        if (playPauseControl != null) playPauseControl.requestFocus();
+    }
+
+    private boolean bottomControlsHaveFocus() {
+        return playerView.isControllerFullyVisible() && bottomControls != null && bottomControls.hasFocus();
     }
 
     @Override
@@ -261,7 +308,10 @@ public final class PlayerActivity extends Activity {
         lastSavedAt = SystemClock.elapsedRealtime();
         playerStatus.setVisibility(View.GONE);
         if (player == null) {
-            player = new ExoPlayer.Builder(this).build();
+            player = new ExoPlayer.Builder(this)
+                    .setSeekBackIncrementMs(10_000L)
+                    .setSeekForwardIncrementMs(10_000L)
+                    .build();
             playerView.setPlayer(player);
             player.addListener(new Player.Listener() {
                 @Override public void onPlaybackStateChanged(int state) {
@@ -349,6 +399,14 @@ public final class PlayerActivity extends Activity {
         int code = event.getKeyCode();
         if (event.getAction() == KeyEvent.ACTION_DOWN && code != KeyEvent.KEYCODE_BACK) backDeadline = 0;
         boolean select = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER;
+        if (player != null && code == KeyEvent.KEYCODE_DPAD_UP && !bottomControlsHaveFocus()) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) revealControls();
+            return true;
+        }
+        if (player != null && bottomControlsHaveFocus()
+                && (select || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            return super.dispatchKeyEvent(event);
+        }
         if (player != null && select) {
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
                 if (event.getRepeatCount() == 0) selectHeld = false;
