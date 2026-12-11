@@ -31,11 +31,16 @@ public final class DetailActivity extends Activity {
     private TextView statusView;
     private View playButton;
     private View chooseButton;
+    private boolean resumeOnOpen;
 
     public static void launch(Context ctx, SourceConfig.Source source, SourceConfig.MediaItem item) {
+        launch(ctx, source, item, false);
+    }
+
+    static void launch(Context ctx, SourceConfig.Source source, SourceConfig.MediaItem item, boolean resume) {
         pendingSource = source;
         pendingItem = item;
-        ctx.startActivity(new Intent(ctx, DetailActivity.class));
+        ctx.startActivity(new Intent(ctx, DetailActivity.class).putExtra("resume", resume));
     }
 
     @Override
@@ -44,6 +49,7 @@ public final class DetailActivity extends Activity {
         setContentView(R.layout.activity_detail);
         source = pendingSource;
         item = pendingItem;
+        resumeOnOpen = savedInstanceState == null && getIntent().getBooleanExtra("resume", false);
         if (source == null || item == null) {
             finish();
             return;
@@ -83,6 +89,9 @@ public final class DetailActivity extends Activity {
                 if (result.poster != null && !result.poster.isEmpty()) {
                     ImageLoader.load(posterView, result.poster);
                 }
+                item = new SourceConfig.MediaItem(item.sourceId, item.id, result.title,
+                        result.poster == null || result.poster.isEmpty() ? item.poster : result.poster,
+                        result.summary, item.directStreamUrl);
                 renderLinks(result.links);
             });
         });
@@ -95,7 +104,22 @@ public final class DetailActivity extends Activity {
         }
         statusView.setVisibility(View.GONE);
         playButton.setVisibility(View.VISIBLE);
-        playButton.setOnClickListener(v -> play(links.get(0)));
+        WatchHistory.Entry history = WatchHistory.find(this, item);
+        SourceConfig.StreamLink defaultLink = links.get(0);
+        SourceConfig.StreamLink recorded = null;
+        if (history != null) {
+            for (SourceConfig.StreamLink link : links) {
+                if (!link.embedded && history.episode.equals(link.label)) {
+                    recorded = link;
+                    break;
+                }
+            }
+        }
+        SourceConfig.StreamLink playLink = recorded == null ? defaultLink : recorded;
+        if (recorded != null) ((TextView) playButton).setText(R.string.resume_play);
+        if (resumeOnOpen && recorded != null) play(recorded);
+        resumeOnOpen = false;
+        playButton.setOnClickListener(v -> play(playLink));
         if (links.size() > 1) {
             chooseButton.setVisibility(View.VISIBLE);
             chooseButton.setOnClickListener(v -> {
@@ -111,7 +135,7 @@ public final class DetailActivity extends Activity {
         if (link.embedded) {
             startActivity(new Intent(this, EmbedActivity.class).setData(android.net.Uri.parse(link.url)));
         } else {
-            PlayerActivity.launch(this, source, link.label, link.url);
+            PlayerActivity.launch(this, source, item, link);
         }
     }
 }

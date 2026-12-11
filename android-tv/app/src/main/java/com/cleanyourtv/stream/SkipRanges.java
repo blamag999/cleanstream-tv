@@ -54,6 +54,22 @@ public final class SkipRanges {
         return 0L;
     }
 
+    static long parseClockFields(String hours, String minutes, String seconds) {
+        if (hours.isEmpty() && minutes.isEmpty() && seconds.isEmpty()) return -1L;
+        int h = clockField(hours, 99);
+        int m = clockField(minutes, 59);
+        int s = clockField(seconds, 59);
+        if (h < 0 || m < 0 || s < 0) return -1L;
+        return ((h * 60L + m) * 60L + s) * 1000L;
+    }
+
+    private static int clockField(String text, int max) {
+        if (text.isEmpty()) return 0;
+        if (!text.matches("[0-9]{1,2}")) return -1;
+        int value = Integer.parseInt(text);
+        return value <= max ? value : -1;
+    }
+
     public static List<Range> fromJson(JSONArray array, long skipIntroSeconds) {
         List<Range> out = new ArrayList<>();
         if (skipIntroSeconds > 0) {

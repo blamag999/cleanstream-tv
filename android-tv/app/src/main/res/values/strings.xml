@@ -9,9 +9,7 @@
     <string name="links_header">Link xem / Tập phim</string>
     <string name="no_summary">Chưa có thông tin tóm tắt.</string>
     <string name="no_links">Không tìm thấy link phát cho mục này.</string>
-    <string name="skip_ranges_btn">Mốc tua quảng cáo</string>
-    <string name="skip_ranges_title">Mốc tự tua quảng cáo (%1$s)</string>
-    <string name="skip_ranges_hint">Nhập các mốc cách nhau bằng dấu phẩy, ví dụ:\n00:00-00:15, 15:00-15:30</string>
+    <string name="skip_ranges_btn">Bỏ qua QC</string>
     <string name="sources_url_title">Đường dẫn sources.json</string>
     <string name="sources_url_hint">Dán link Raw GitHub của sources.json (để trống = dùng nguồn GitHub chính thức)</string>
     <string name="save">Lưu</string>
@@ -35,15 +33,33 @@
     <string name="global_search">Tìm kiếm chung</string>
     <string name="category_search_hint">Tìm trong %1$s…</string>
     <string name="global_search_hint">Tìm trên tất cả nguồn…</string>
-    <string name="category_search_empty_more">Chưa thấy phim trong các trang đã tải. Chọn Tải thêm để tiếp tục.</string>
+    <string name="category_search_empty_more">Chưa thấy phim trong các trang đã tải. Bạn có thể tìm ở trang tiếp theo.</string>
     <string name="search_title">Tìm phim</string>
     <string name="search_active">Kết quả cho “%1$s”</string>
     <string name="search_clear">Xóa lọc</string>
     <string name="no_search_matches">Không tìm thấy phim khớp với tên đã nhập.</string>
-    <string name="load_more">Tải thêm</string>
+    <string name="search_next_page">Tìm trang sau</string>
+    <string name="retry_load">Thử lại</string>
+    <string name="continue_watching">Đang xem</string>
+    <string name="continue_watching_empty">Phim và tập đang xem sẽ hiện ở đây.</string>
+    <string name="resume_play">▶  Xem tiếp</string>
+    <string name="resume_at">%1$s · %2$s</string>
     <string name="load_failed">Không tải được danh mục. Vui lòng thử lại.</string>
     <string name="playback_settings">Cài đặt phát</string>
     <string name='web_player_unavailable'>Thiết bị chưa có trình phát web.</string>
     <string name="web_player_failed">Không tải được trình phát của nguồn này.</string>
     <string name="back_to_detail">Quay lại</string>
+    <string name="skip_range_add">Thêm mốc</string>
+    <string name="skip_range_edit">Chỉnh mốc bỏ qua</string>
+    <string name="skip_range_remove">Xóa mốc</string>
+    <string name="skip_range_from">Bắt đầu</string>
+    <string name="skip_range_to">Kết thúc</string>
+    <string name="skip_time_hours">Giờ</string>
+    <string name="skip_time_minutes">Phút</string>
+    <string name="skip_time_seconds">Giây</string>
+    <string name="skip_time_field">%1$s · %2$s</string>
+    <string name="skip_time_placeholder">00</string>
+    <string name="skip_time_invalid">Nhập thời gian hợp lệ. Phút và giây từ 00 đến 59.</string>
+    <string name="skip_end_invalid">Mốc kết thúc phải sau mốc bắt đầu.</string>
+    <string name="skip_range_label">%1$s – %2$s</string>
 </resources>

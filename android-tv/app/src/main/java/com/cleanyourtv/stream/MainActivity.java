@@ -7,10 +7,15 @@ import android.os.Handler;
 import android.os.Looper;
 import android.content.Context;
 import android.text.Editable;
+import android.text.StaticLayout;
+import android.text.TextPaint;
+import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
@@ -46,6 +51,8 @@ public final class MainActivity extends Activity {
     private SourceConfig.Source selected;
     private String query = "";
     private boolean globalSearch;
+    private boolean historyMode;
+    private boolean pageFailed;
     private boolean updatingSearchField;
     private volatile int loadGeneration;
     private int nextPage = 1;
@@ -54,6 +61,9 @@ public final class MainActivity extends Activity {
     private RecyclerView grid;
     private MediaAdapter adapter;
     private TextView statusText;
+    private TextView focusedTitle;
+    private final ViewTreeObserver.OnGlobalFocusChangeListener gridFocusListener =
+            (oldFocus, newFocus) -> updateFocusedTitle(newFocus);
     private LinearLayout sidebar;
     private EditText searchField;
     private TextView moreButton;
@@ -64,6 +74,8 @@ public final class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
         grid = findViewById(R.id.grid);
         statusText = findViewById(R.id.statusText);
+        focusedTitle = findViewById(R.id.focusedTitle);
+        grid.getViewTreeObserver().addOnGlobalFocusChangeListener(gridFocusListener);
         sidebar = findViewById(R.id.categorySidebar);
         searchField = findViewById(R.id.searchField);
         moreButton = findViewById(R.id.btnLoadMore);
@@ -85,19 +97,32 @@ public final class MainActivity extends Activity {
             return true;
         });
         moreButton.setOnClickListener(v -> loadPage());
+        grid.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull RecyclerView recycler, int dx, int dy) {
+                if (dy > 0) grid.post(MainActivity.this::maybeLoadNextPage);
+            }
+        });
         findViewById(R.id.btnConfig).setOnClickListener(v -> showSettings());
         reloadSources();
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (historyMode) renderHistory();
+    }
+
     private void rebuildSidebar() {
         sidebar.removeAllViews();
+        addSidebarRow(getString(R.string.continue_watching), this::selectHistory);
         addSidebarRow(getString(R.string.global_search), () -> {
             if (!globalSearch) selectGlobalSearch();
             searchField.requestFocus();
         });
         for (SourceConfig.Source source : sources) {
             addSidebarRow(categoryName(source), () -> {
-                if (globalSearch || selected != source) selectCategory(source);
+                if (globalSearch || historyMode || selected != source) selectCategory(source);
             });
         }
         updateSidebarSelection();
@@ -106,21 +131,22 @@ public final class MainActivity extends Activity {
     private void addSidebarRow(String label, Runnable action) {
         TextView row = new TextView(this, null, 0, R.style.TvMenuRow);
         row.setText(label);
-        row.setTextSize(14);
+        row.setTextSize(13);
+        row.setPadding(dp(10), 0, dp(8), 0);
         row.setSingleLine(false);
         row.setId(View.generateViewId());
         row.setNextFocusRightId(R.id.searchField);
         row.setMaxLines(2);
-        row.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        row.setEllipsize(TextUtils.TruncateAt.END);
         row.setOnClickListener(v -> action.run());
         LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
-        layout.bottomMargin = dp(3);
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(38));
+        layout.bottomMargin = dp(2);
         sidebar.addView(row, layout);
     }
 
     private void updateSidebarSelection() {
-        int selectedRow = globalSearch ? 0 : sources.indexOf(selected) + 1;
+        int selectedRow = historyMode ? 0 : globalSearch ? 1 : sources.indexOf(selected) + 2;
         for (int i = 0; i < sidebar.getChildCount(); i++) {
             View row = sidebar.getChildAt(i);
             row.setSelected(i == selectedRow);
@@ -138,7 +164,8 @@ public final class MainActivity extends Activity {
         if (query.equals(text)) return;
         query = text;
         if (!globalSearch) {
-            renderCategory();
+            if (historyMode) renderHistory();
+            else renderCategory();
             if (adapter != null && adapter.getItemCount() > 0) grid.scrollToPosition(0);
             return;
         }
@@ -162,15 +189,47 @@ public final class MainActivity extends Activity {
     private void selectGlobalSearch() {
         ++loadGeneration;
         globalSearch = true;
+        historyMode = false;
         clearSearchField(R.string.global_search_hint, null);
         updateSidebarSelection();
         moreButton.setVisibility(View.GONE);
         grid.setLayoutManager(new GridLayoutManager(this, columnCount(false)));
-        adapter = new MediaAdapter(null, false);
+        adapter = new MediaAdapter(null, false, false);
         grid.setAdapter(adapter);
+        updateFocusedTitle(grid.findFocus());
         statusText.setText(R.string.global_search_hint);
         statusText.setVisibility(View.VISIBLE);
         searchField.setEnabled(true);
+    }
+
+    private void selectHistory() {
+        if (historyMode) return;
+        ++loadGeneration;
+        historyMode = true;
+        globalSearch = false;
+        clearSearchField(R.string.category_search_hint, getString(R.string.continue_watching));
+        updateSidebarSelection();
+        moreButton.setVisibility(View.GONE);
+        grid.setLayoutManager(new GridLayoutManager(this, gridWidthDp() >= 520 ? 2 : 1));
+        adapter = new MediaAdapter(null, false, true);
+        grid.setAdapter(adapter);
+        updateFocusedTitle(grid.findFocus());
+        searchField.setEnabled(true);
+        renderHistory();
+    }
+
+    private void renderHistory() {
+        if (adapter == null) return;
+        Set<String> enabledSources = new HashSet<>();
+        for (SourceConfig.Source source : sources) enabledSources.add(source.id);
+        List<SourceConfig.MediaItem> items = new ArrayList<>();
+        for (WatchHistory.Entry entry : WatchHistory.list(this)) {
+            if (enabledSources.contains(entry.item.sourceId)) items.add(entry.item);
+        }
+        List<SourceConfig.MediaItem> results = filterByName(items, query);
+        adapter.setItems(results);
+        statusText.setText(query.isEmpty() ? R.string.continue_watching_empty : R.string.no_search_matches);
+        statusText.setVisibility(results.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
     private void searchAllSources() {
@@ -241,9 +300,10 @@ public final class MainActivity extends Activity {
     }
 
     private void renderCategory() {
-        if (adapter == null || globalSearch) return;
+        if (adapter == null || globalSearch || historyMode) return;
         List<SourceConfig.MediaItem> results = filterByName(loadedItems, query);
         adapter.setItems(results);
+        updateMoreButton();
         if (!results.isEmpty()) {
             statusText.setVisibility(View.GONE);
         } else {
@@ -271,9 +331,12 @@ public final class MainActivity extends Activity {
         int generation = ++loadGeneration;
         String categoryId = selected == null ? null : selected.id;
         boolean restoreGlobal = globalSearch;
+        boolean restoreHistory = historyMode;
+        historyMode = false;
         String previousQuery = query;
         main.removeCallbacks(submitGlobalSearch);
         sidebar.removeAllViews();
+        focusedTitle.setText(null);
         searchField.setEnabled(false);
         moreButton.setVisibility(View.GONE);
         statusText.setText(R.string.loading);
@@ -299,7 +362,10 @@ public final class MainActivity extends Activity {
                 }
                 selected = restored;
                 rebuildSidebar();
-                if (restoreGlobal) {
+                if (restoreHistory) {
+                    selectHistory();
+                    searchField.setText(previousQuery);
+                } else if (restoreGlobal) {
                     selectGlobalSearch();
                     searchField.setText(previousQuery);
                 } else {
@@ -313,6 +379,8 @@ public final class MainActivity extends Activity {
         ++loadGeneration;
         selected = source;
         globalSearch = false;
+        historyMode = false;
+        pageFailed = false;
         clearSearchField(R.string.category_search_hint, categoryName(source));
         updateSidebarSelection();
         loadedItems.clear();
@@ -322,14 +390,16 @@ public final class MainActivity extends Activity {
         hasMore = "json_api".equals(source.type) && source.catalogUrl.contains("{page}");
         boolean live = "m3u".equals(source.type);
         grid.setLayoutManager(new GridLayoutManager(this, columnCount(live)));
-        adapter = new MediaAdapter(source, live);
+        adapter = new MediaAdapter(source, live, false);
         grid.setAdapter(adapter);
+        updateFocusedTitle(grid.findFocus());
         searchField.setEnabled(true);
         loadPage();
     }
 
     private void loadPage() {
-        if (selected == null || globalSearch || loading) return;
+        if (selected == null || globalSearch || historyMode || loading || (nextPage > 1 && !hasMore)) return;
+        pageFailed = false;
         int page = nextPage;
         int generation = loadGeneration;
         SourceConfig.Source source = selected;
@@ -352,14 +422,17 @@ public final class MainActivity extends Activity {
                     nextPage++;
                     loading = false;
                     renderCategory();
-                    boolean hadMoreFocus = moreButton.hasFocus();
-                    updateMoreButton();
-                    if (hadMoreFocus && !hasMore) searchField.requestFocus();
+                    if (canRender(generation) && query.isEmpty()) {
+                        grid.post(() -> {
+                            if (canRender(generation) && !grid.canScrollVertically(1)) maybeLoadNextPage();
+                        });
+                    }
                 });
             } catch (Exception e) {
                 main.post(() -> {
                     if (!canRender(generation)) return;
                     loading = false;
+                    pageFailed = true;
                     updateMoreButton();
                     statusText.setText(R.string.load_failed);
                     statusText.setVisibility(View.VISIBLE);
@@ -368,16 +441,64 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private void maybeLoadNextPage() {
+        if (globalSearch || historyMode || !hasMore || loading || pageFailed || adapter == null) return;
+        GridLayoutManager layout = (GridLayoutManager) grid.getLayoutManager();
+        int lastVisible = layout.findLastVisibleItemPosition();
+        if (lastVisible != RecyclerView.NO_POSITION
+                && lastVisible >= adapter.getItemCount() - layout.getSpanCount() - 1) {
+            loadPage();
+        }
+    }
+
     private void updateMoreButton() {
-        moreButton.setVisibility(hasMore ? View.VISIBLE : View.GONE);
-        moreButton.setEnabled(!loading);
-        moreButton.setText(loading ? R.string.loading : R.string.load_more);
+        boolean emptyFilter = !globalSearch && !historyMode && !query.isEmpty() && hasMore
+                && adapter != null && adapter.getItemCount() == 0;
+        boolean show = !loading && (pageFailed || emptyFilter);
+        if (!show && moreButton.hasFocus()) searchField.requestFocus();
+        moreButton.setVisibility(show ? View.VISIBLE : View.GONE);
+        moreButton.setText(pageFailed ? R.string.retry_load : R.string.search_next_page);
+    }
+
+    private void updateFocusedTitle(View focus) {
+        focusedTitle.setVisibility(historyMode ? View.GONE : View.VISIBLE);
+        RecyclerView.ViewHolder holder = focus == null ? null : grid.findContainingViewHolder(focus);
+        if (!historyMode && holder instanceof MediaAdapter.Holder
+                && holder.getBindingAdapter() == adapter) {
+            showFocusedTitle(((MediaAdapter.Holder) holder).title.getText());
+        } else {
+            focusedTitle.setText(null);
+        }
+    }
+
+    private void showFocusedTitle(CharSequence title) {
+        int width = focusedTitle.getWidth() - focusedTitle.getTotalPaddingLeft()
+                - focusedTitle.getTotalPaddingRight();
+        TextPaint paint = new TextPaint(focusedTitle.getPaint());
+        paint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12,
+                getResources().getDisplayMetrics()));
+        boolean needsMarquee = width > 0 && StaticLayout.Builder
+                .obtain(title, 0, title.length(), paint, width)
+                .setMaxLines(3)
+                .build().getLineCount() > 2;
+        focusedTitle.setSingleLine(needsMarquee);
+        focusedTitle.setMaxLines(needsMarquee ? 1 : 2);
+        focusedTitle.setEllipsize(needsMarquee ? TextUtils.TruncateAt.MARQUEE : null);
+        focusedTitle.setSelected(needsMarquee);
+        if (needsMarquee) {
+            focusedTitle.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+            focusedTitle.setTextSize(18);
+        } else {
+            focusedTitle.setAutoSizeTextTypeUniformWithConfiguration(12, 20, 1, TypedValue.COMPLEX_UNIT_SP);
+        }
+        focusedTitle.setText(title);
     }
 
     @Override
     protected void onDestroy() {
         ++loadGeneration;
         main.removeCallbacksAndMessages(null);
+        grid.getViewTreeObserver().removeOnGlobalFocusChangeListener(gridFocusListener);
         super.onDestroy();
     }
 
@@ -386,8 +507,11 @@ public final class MainActivity extends Activity {
     }
 
     private int columnCount(boolean live) {
-        int availableWidth = getResources().getConfiguration().screenWidthDp - 264;
-        return Math.max(2, Math.min(live ? 5 : 6, availableWidth / (live ? 155 : 115)));
+        return Math.max(2, Math.min(5, gridWidthDp() / (live ? 155 : 130)));
+    }
+
+    private int gridWidthDp() {
+        return getResources().getConfiguration().screenWidthDp - 220;
     }
 
     private int dp(int value) {
@@ -415,10 +539,12 @@ public final class MainActivity extends Activity {
         private final SourceConfig.Source source;
         private List<SourceConfig.MediaItem> items = new ArrayList<>();
         private final boolean live;
+        private final boolean horizontal;
 
-        MediaAdapter(SourceConfig.Source source, boolean live) {
+        MediaAdapter(SourceConfig.Source source, boolean live, boolean horizontal) {
             this.source = source;
             this.live = live;
+            this.horizontal = horizontal;
         }
 
         void setItems(List<SourceConfig.MediaItem> items) {
@@ -434,11 +560,15 @@ public final class MainActivity extends Activity {
         @NonNull
         @Override
         public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            View v = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_media, parent, false);
+            int layout = horizontal ? R.layout.item_watching : R.layout.item_media;
+            View v = LayoutInflater.from(parent.getContext()).inflate(layout, parent, false);
             Holder holder = new Holder(v);
-            holder.poster.getLayoutParams().height = dp(live ? 74 : 145);
-            holder.poster.setScaleType(live ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
-            if (live) holder.poster.setPadding(dp(9), dp(5), dp(9), dp(5));
+            if (!horizontal) {
+                int imageWidth = Math.max(60, gridWidthDp() / columnCount(live) - 20);
+                holder.poster.getLayoutParams().height = dp(live ? imageWidth * 9 / 16 : imageWidth * 3 / 2);
+                holder.poster.setScaleType(live ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
+                if (live) holder.poster.setPadding(dp(9), dp(5), dp(9), dp(5));
+            }
             return holder;
         }
 
@@ -456,11 +586,21 @@ public final class MainActivity extends Activity {
             }
             SourceConfig.Source destination = itemSource;
             holder.title.setText(item.title);
+            if (!horizontal && holder.itemView.hasFocus() && this == adapter) {
+                showFocusedTitle(item.title);
+            }
             holder.itemView.setContentDescription(source == null && destination != null
                     ? item.title + " · " + destination.name : item.title);
+            WatchHistory.Entry history = horizontal ? WatchHistory.find(MainActivity.this, item) : null;
+            if (horizontal) holder.progress.setVisibility(history == null ? View.GONE : View.VISIBLE);
+            if (history != null) {
+                holder.progress.setText(getString(R.string.resume_at, history.episode,
+                        SkipRanges.formatClock(history.position)));
+                holder.itemView.setContentDescription(item.title + " · " + holder.progress.getText());
+            }
             ImageLoader.load(holder.poster, item.poster);
             holder.itemView.setOnClickListener(destination == null ? null
-                    : v -> DetailActivity.launch(MainActivity.this, destination, item));
+                    : v -> DetailActivity.launch(MainActivity.this, destination, item, history != null));
         }
 
         @Override
@@ -471,11 +611,13 @@ public final class MainActivity extends Activity {
         final class Holder extends RecyclerView.ViewHolder {
             final ImageView poster;
             final TextView title;
+            final TextView progress;
 
             Holder(View v) {
                 super(v);
                 poster = v.findViewById(R.id.poster);
                 title = v.findViewById(R.id.title);
+                progress = v.findViewById(R.id.watchProgress);
             }
         }
     }

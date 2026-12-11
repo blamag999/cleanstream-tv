@@ -7,7 +7,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
-import android.widget.EditText;
+
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -72,7 +72,7 @@ final class TvMenu {
         if (initial != null) initial.requestFocus();
     }
 
-    static View insetInput(Activity activity, EditText input) {
+    static View insetInput(Activity activity, View input) {
         FrameLayout frame = new FrameLayout(activity);
         int inset = dp(activity, 24);
         frame.setPadding(inset, dp(activity, 8), inset, 0);

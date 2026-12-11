@@ -116,13 +116,13 @@ public final class SourceConfig {
                 .edit().putString(KEY_SOURCES_URL, url == null ? "" : url.trim()).apply();
     }
 
-    public static List<SkipRanges.Range> effectiveSkipRanges(Context ctx, Source source) {
+    static List<SkipRanges.Range> effectiveSkipRanges(Context ctx, String sourceId, List<SkipRanges.Range> defaults) {
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        String key = KEY_SKIP_PREFIX + source.id;
+        String key = KEY_SKIP_PREFIX + sourceId;
         if (prefs.contains(key)) {
             return SkipRanges.parseText(prefs.getString(key, ""));
         }
-        return source.defaultSkipRanges;
+        return defaults;
     }
 
     public static void saveSkipRangesOverride(Context ctx, String sourceId, String rawText) {

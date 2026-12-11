@@ -7,6 +7,17 @@ import static org.junit.Assert.*;
 public class SkipRangesTest {
 
     @Test
+    public void validateTimeFieldsForRemoteEntry() {
+        assertEquals(0L, SkipRanges.parseClockFields("", "", "00"));
+        assertEquals(90_000L, SkipRanges.parseClockFields("", "01", "30"));
+        assertEquals(3_661_000L, SkipRanges.parseClockFields("01", "01", "01"));
+        assertEquals(-1L, SkipRanges.parseClockFields("", "", ""));
+        assertEquals(-1L, SkipRanges.parseClockFields("00", "60", "00"));
+        assertEquals(-1L, SkipRanges.parseClockFields("00", "00", "60"));
+        assertEquals(-1L, SkipRanges.parseClockFields("100", "00", "00"));
+    }
+
+    @Test
     public void parseAndFormatClockRanges() {
         List<SkipRanges.Range> ranges = SkipRanges.parseText("00:00-00:15, 15:00-15:30");
         assertEquals(2, ranges.size());
