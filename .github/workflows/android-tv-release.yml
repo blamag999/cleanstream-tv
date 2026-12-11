@@ -1,0 +1,84 @@
+name: Build Android TV release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Android versionName (X.Y.Z)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-tv-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+    steps:
+      - name: Validate release input
+        shell: bash
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/main ]]
+          [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
+
+      - name: Build and verify signed APK
+        working-directory: android-tv
+        shell: bash
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
+        run: |
+          test -n "$SIGNING_KEYSTORE_BASE64"
+          test -n "$SIGNING_STORE_PASSWORD"
+          test -n "$SIGNING_KEY_ALIAS"
+          test -n "$SIGNING_KEY_PASSWORD"
+          umask 077
+          export SIGNING_STORE_FILE="$RUNNER_TEMP/quayphim-signing.jks"
+          trap 'rm -f "$SIGNING_STORE_FILE"' EXIT
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 --decode > "$SIGNING_STORE_FILE"
+          unset SIGNING_KEYSTORE_BASE64
+
+          bash ./gradlew :app:assembleRelease --no-daemon --console=plain
+          apk="$RUNNER_TEMP/QuayPhim-TV.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+
+          sdk_tools="$ANDROID_HOME/build-tools/34.0.0"
+          metadata="$("$sdk_tools/aapt" dump badging "$apk")"
+          grep -F "name='com.cleanyourtv.stream'" <<< "$metadata" >/dev/null
+          grep -F "versionName='$RELEASE_VERSION'" <<< "$metadata" >/dev/null
+          certificate="$("$sdk_tools/apksigner" verify --print-certs "$apk")"
+          grep -F 'Signer #1 certificate SHA-256 digest: 50c0df16059752fbf312dc0a051209004e27233da05d0e85b96a323133f8b8dc' <<< "$certificate" >/dev/null
+
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$RELEASE_VERSION" "$RUNNER_TEMP/QuayPhim-TV.apk" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Quầy Phim $RELEASE_VERSION" \
+            --notes "Bản cập nhật Quầy Phim cho Android TV." \
+            --latest

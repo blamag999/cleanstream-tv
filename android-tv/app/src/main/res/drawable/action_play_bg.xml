@@ -2,14 +2,14 @@
     <item android:state_focused="true">
         <shape>
             <corners android:radius="20dp" />
-            <solid android:color="#FFA6F4DB" />
+            <solid android:color="#FFFFDB9B" />
             <stroke android:width="2dp" android:color="#FFFFFFFF" />
         </shape>
     </item>
     <item>
         <shape>
             <corners android:radius="20dp" />
-            <solid android:color="#FF5DE3BB" />
+            <solid android:color="#FFFFBF60" />
         </shape>
     </item>
 </selector>

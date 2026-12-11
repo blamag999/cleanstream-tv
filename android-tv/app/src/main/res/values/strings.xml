@@ -32,7 +32,10 @@
     <string name="update_failed">Không thể cập nhật. Vui lòng thử lại.</string>
     <string name="update_permission">Cho phép Quầy Phim cài ứng dụng từ nguồn này, sau đó kiểm tra cập nhật lại.</string>
     <string name="categories">Danh mục</string>
-    <string name="category_selected">Danh mục · %1$s ▾</string>
+    <string name="global_search">Tìm kiếm chung</string>
+    <string name="category_search_hint">Tìm trong %1$s…</string>
+    <string name="global_search_hint">Tìm trên tất cả nguồn…</string>
+    <string name="category_search_empty_more">Chưa thấy phim trong các trang đã tải. Chọn Tải thêm để tiếp tục.</string>
     <string name="search_title">Tìm phim</string>
     <string name="search_active">Kết quả cho “%1$s”</string>
     <string name="search_clear">Xóa lọc</string>

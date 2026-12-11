@@ -5,11 +5,17 @@ import android.app.AlertDialog;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.content.Context;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -17,9 +23,12 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -27,6 +36,8 @@ import java.util.concurrent.Executors;
 public final class MainActivity extends Activity {
 
     private static final ExecutorService IO = Executors.newFixedThreadPool(3);
+    private static final Pattern ACCENTS = Pattern.compile("\\p{M}+");
+    private final Runnable submitGlobalSearch = this::searchAllSources;
     private final Handler main = new Handler(Looper.getMainLooper());
 
     private final List<SourceConfig.MediaItem> loadedItems = new ArrayList<>();
@@ -34,6 +45,8 @@ public final class MainActivity extends Activity {
     private List<SourceConfig.Source> sources = new ArrayList<>();
     private SourceConfig.Source selected;
     private String query = "";
+    private boolean globalSearch;
+    private boolean updatingSearchField;
     private volatile int loadGeneration;
     private int nextPage = 1;
     private boolean loading;
@@ -41,8 +54,8 @@ public final class MainActivity extends Activity {
     private RecyclerView grid;
     private MediaAdapter adapter;
     private TextView statusText;
-    private TextView categoryButton;
-    private TextView searchButton;
+    private LinearLayout sidebar;
+    private EditText searchField;
     private TextView moreButton;
 
     @Override
@@ -51,22 +64,68 @@ public final class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
         grid = findViewById(R.id.grid);
         statusText = findViewById(R.id.statusText);
-        categoryButton = findViewById(R.id.btnCategory);
-        searchButton = findViewById(R.id.btnSearch);
+        sidebar = findViewById(R.id.categorySidebar);
+        searchField = findViewById(R.id.searchField);
         moreButton = findViewById(R.id.btnLoadMore);
-        categoryButton.setOnClickListener(v -> showCategories());
-        searchButton.setOnClickListener(v -> showSearch());
+        searchField.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence text, int start, int before, int count) {
+                if (!updatingSearchField) onQueryChanged(text.toString().trim());
+            }
+            @Override public void afterTextChanged(Editable text) {}
+        });
+        searchField.setOnEditorActionListener((view, action, event) -> {
+            if (action != EditorInfo.IME_ACTION_SEARCH) return false;
+            ((InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE))
+                    .hideSoftInputFromWindow(view.getWindowToken(), 0);
+            if (globalSearch && !query.isEmpty()) {
+                main.removeCallbacks(submitGlobalSearch);
+                searchAllSources();
+            }
+            return true;
+        });
         moreButton.setOnClickListener(v -> loadPage());
         findViewById(R.id.btnConfig).setOnClickListener(v -> showSettings());
         reloadSources();
     }
 
-    private void showCategories() {
-        CharSequence[] names = new CharSequence[sources.size()];
-        for (int i = 0; i < sources.size(); i++) names[i] = categoryName(sources.get(i));
-        TvMenu.show(this, R.string.categories, names, sources.indexOf(selected), choice -> {
-            if (sources.get(choice) != selected || !query.isEmpty()) selectCategory(sources.get(choice));
+    private void rebuildSidebar() {
+        sidebar.removeAllViews();
+        addSidebarRow(getString(R.string.global_search), () -> {
+            if (!globalSearch) selectGlobalSearch();
+            searchField.requestFocus();
         });
+        for (SourceConfig.Source source : sources) {
+            addSidebarRow(categoryName(source), () -> {
+                if (globalSearch || selected != source) selectCategory(source);
+            });
+        }
+        updateSidebarSelection();
+    }
+
+    private void addSidebarRow(String label, Runnable action) {
+        TextView row = new TextView(this, null, 0, R.style.TvMenuRow);
+        row.setText(label);
+        row.setTextSize(14);
+        row.setSingleLine(false);
+        row.setId(View.generateViewId());
+        row.setNextFocusRightId(R.id.searchField);
+        row.setMaxLines(2);
+        row.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        row.setOnClickListener(v -> action.run());
+        LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
+        layout.bottomMargin = dp(3);
+        sidebar.addView(row, layout);
+    }
+
+    private void updateSidebarSelection() {
+        int selectedRow = globalSearch ? 0 : sources.indexOf(selected) + 1;
+        for (int i = 0; i < sidebar.getChildCount(); i++) {
+            View row = sidebar.getChildAt(i);
+            row.setSelected(i == selectedRow);
+            if (i == selectedRow) searchField.setNextFocusLeftId(row.getId());
+        }
     }
 
     private String categoryName(SourceConfig.Source source) {
@@ -75,48 +134,73 @@ public final class MainActivity extends Activity {
         return source.name;
     }
 
-    private void showSearch() {
-        EditText input = new EditText(this);
-        input.setSingleLine(true);
-        input.setHint(R.string.search_hint);
-        input.setText(query);
-        input.setSelection(input.length());
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.search_title)
-                .setView(TvMenu.insetInput(this, input))
-                .setPositiveButton(R.string.search_title, (dialog, which) -> applySearch(input.getText().toString().trim()))
-                .setNeutralButton(R.string.search_clear, (dialog, which) -> applySearch(""))
-                .setNegativeButton(R.string.cancel, null)
-                .show();
-        input.requestFocus();
-    }
-
-    private void applySearch(String text) {
-        if (text.isEmpty()) {
-            selectCategory(selected);
+    private void onQueryChanged(String text) {
+        if (query.equals(text)) return;
+        query = text;
+        if (!globalSearch) {
+            renderCategory();
+            if (adapter != null && adapter.getItemCount() > 0) grid.scrollToPosition(0);
             return;
         }
-        int generation = ++loadGeneration;
-        query = text;
-        searchButton.setSelected(true);
-        categoryButton.setText(R.string.categories);
+        ++loadGeneration;
+        main.removeCallbacks(submitGlobalSearch);
+        adapter.setItems(new ArrayList<>());
+        statusText.setText(query.isEmpty() ? R.string.global_search_hint : R.string.loading);
+        statusText.setVisibility(View.VISIBLE);
+        if (!query.isEmpty()) main.postDelayed(submitGlobalSearch, 350);
+    }
+
+    private void clearSearchField(int hint, String category) {
+        main.removeCallbacks(submitGlobalSearch);
+        query = "";
+        updatingSearchField = true;
+        searchField.setText("");
+        updatingSearchField = false;
+        searchField.setHint(category == null ? getString(hint) : getString(hint, category));
+    }
+
+    private void selectGlobalSearch() {
+        ++loadGeneration;
+        globalSearch = true;
+        clearSearchField(R.string.global_search_hint, null);
+        updateSidebarSelection();
         moreButton.setVisibility(View.GONE);
         grid.setLayoutManager(new GridLayoutManager(this, columnCount(false)));
         adapter = new MediaAdapter(null, false);
         grid.setAdapter(adapter);
-        statusText.setText(R.string.loading);
+        statusText.setText(R.string.global_search_hint);
         statusText.setVisibility(View.VISIBLE);
+        searchField.setEnabled(true);
+    }
+
+    private void searchAllSources() {
+        if (!globalSearch || query.isEmpty()) return;
+        int generation = ++loadGeneration;
+        String text = query;
         List<SourceConfig.Source> candidates = new ArrayList<>(sources);
+        candidates.sort((left, right) -> Boolean.compare(left.searchUrl.isEmpty(), right.searchUrl.isEmpty()));
         IO.execute(() -> {
-            Set<String> usedEndpoints = new HashSet<>();
+            Set<String> visitedApis = new HashSet<>();
+            Set<String> searchableCatalogs = new HashSet<>();
+            for (SourceConfig.Source source : candidates) {
+                if (!source.searchUrl.isEmpty()) searchableCatalogs.add(source.detailUrl);
+            }
             List<SourceConfig.MediaItem> matches = new ArrayList<>();
-            int succeeded = 0;
+            boolean succeeded = false;
             for (SourceConfig.Source source : candidates) {
                 if (generation != loadGeneration) return;
-                if (source.searchUrl.isEmpty() || !usedEndpoints.add(source.searchUrl)) continue;
                 try {
-                    List<SourceConfig.MediaItem> found = SourceConfig.searchItems(source, text);
+                    List<SourceConfig.MediaItem> found;
+                    if (!source.searchUrl.isEmpty()) {
+                        if (!visitedApis.add(source.searchUrl)) continue;
+                        found = SourceConfig.searchItems(source, text);
+                    } else if ("m3u".equals(source.type) || !searchableCatalogs.contains(source.detailUrl)) {
+                        found = filterByName(SourceConfig.fetchItems(source, 1), text);
+                    } else {
+                        continue;
+                    }
                     matches.addAll(found);
+                    succeeded = true;
                     if (!found.isEmpty()) {
                         List<SourceConfig.MediaItem> partial = new ArrayList<>(matches);
                         main.post(() -> {
@@ -125,12 +209,11 @@ public final class MainActivity extends Activity {
                             statusText.setText(getString(R.string.search_active, text));
                         });
                     }
-                    succeeded++;
                 } catch (Exception ignored) {
                     // A provider outage does not prevent results from other providers.
                 }
             }
-            boolean searchSucceeded = succeeded > 0;
+            boolean searchSucceeded = succeeded;
             main.post(() -> {
                 if (!canRender(generation)) return;
                 adapter.setItems(matches);
@@ -139,9 +222,35 @@ public final class MainActivity extends Activity {
                 } else {
                     statusText.setText(getString(R.string.search_active, text));
                 }
-                statusText.setVisibility(View.VISIBLE);
             });
         });
+    }
+
+    private static String searchable(String value) {
+        return ACCENTS.matcher(Normalizer.normalize(value.toLowerCase(Locale.ROOT),
+                Normalizer.Form.NFD)).replaceAll("").replace('đ', 'd');
+    }
+
+    private static List<SourceConfig.MediaItem> filterByName(List<SourceConfig.MediaItem> items, String text) {
+        String match = searchable(text);
+        List<SourceConfig.MediaItem> filtered = new ArrayList<>();
+        for (SourceConfig.MediaItem item : items) {
+            if (match.isEmpty() || searchable(item.title).contains(match)) filtered.add(item);
+        }
+        return filtered;
+    }
+
+    private void renderCategory() {
+        if (adapter == null || globalSearch) return;
+        List<SourceConfig.MediaItem> results = filterByName(loadedItems, query);
+        adapter.setItems(results);
+        if (!results.isEmpty()) {
+            statusText.setVisibility(View.GONE);
+        } else {
+            statusText.setVisibility(View.VISIBLE);
+            statusText.setText(loading ? R.string.loading : query.isEmpty() ? R.string.empty_list
+                    : hasMore ? R.string.category_search_empty_more : R.string.no_search_matches);
+        }
     }
 
     private void showSettings() {
@@ -161,8 +270,11 @@ public final class MainActivity extends Activity {
     private void reloadSources() {
         int generation = ++loadGeneration;
         String categoryId = selected == null ? null : selected.id;
-        categoryButton.setEnabled(false);
-        searchButton.setEnabled(false);
+        boolean restoreGlobal = globalSearch;
+        String previousQuery = query;
+        main.removeCallbacks(submitGlobalSearch);
+        sidebar.removeAllViews();
+        searchField.setEnabled(false);
         moreButton.setVisibility(View.GONE);
         statusText.setText(R.string.loading);
         statusText.setVisibility(View.VISIBLE);
@@ -175,7 +287,6 @@ public final class MainActivity extends Activity {
                     selected = null;
                     adapter = null;
                     grid.setAdapter(null);
-                    categoryButton.setText(R.string.categories);
                     statusText.setText(R.string.empty_list);
                     return;
                 }
@@ -186,7 +297,14 @@ public final class MainActivity extends Activity {
                         break;
                     }
                 }
-                selectCategory(restored);
+                selected = restored;
+                rebuildSidebar();
+                if (restoreGlobal) {
+                    selectGlobalSearch();
+                    searchField.setText(previousQuery);
+                } else {
+                    selectCategory(restored);
+                }
             });
         });
     }
@@ -194,8 +312,9 @@ public final class MainActivity extends Activity {
     private void selectCategory(SourceConfig.Source source) {
         ++loadGeneration;
         selected = source;
-        query = "";
-        searchButton.setSelected(false);
+        globalSearch = false;
+        clearSearchField(R.string.category_search_hint, categoryName(source));
+        updateSidebarSelection();
         loadedItems.clear();
         loadedIds.clear();
         nextPage = 1;
@@ -205,14 +324,12 @@ public final class MainActivity extends Activity {
         grid.setLayoutManager(new GridLayoutManager(this, columnCount(live)));
         adapter = new MediaAdapter(source, live);
         grid.setAdapter(adapter);
-        categoryButton.setText(getString(R.string.category_selected, categoryName(source)));
-        categoryButton.setEnabled(true);
-        searchButton.setEnabled(true);
+        searchField.setEnabled(true);
         loadPage();
     }
 
     private void loadPage() {
-        if (loading) return;
+        if (selected == null || globalSearch || loading) return;
         int page = nextPage;
         int generation = loadGeneration;
         SourceConfig.Source source = selected;
@@ -234,11 +351,10 @@ public final class MainActivity extends Activity {
                     if (previousCount == loadedItems.size()) hasMore = false;
                     nextPage++;
                     loading = false;
-                    adapter.setItems(new ArrayList<>(loadedItems));
-                    statusText.setText(R.string.empty_list);
-                    statusText.setVisibility(loadedItems.isEmpty() ? View.VISIBLE : View.GONE);
+                    renderCategory();
+                    boolean hadMoreFocus = moreButton.hasFocus();
                     updateMoreButton();
-                    if (moreButton.hasFocus() && !hasMore) categoryButton.requestFocus();
+                    if (hadMoreFocus && !hasMore) searchField.requestFocus();
                 });
             } catch (Exception e) {
                 main.post(() -> {
@@ -258,12 +374,19 @@ public final class MainActivity extends Activity {
         moreButton.setText(loading ? R.string.loading : R.string.load_more);
     }
 
+    @Override
+    protected void onDestroy() {
+        ++loadGeneration;
+        main.removeCallbacksAndMessages(null);
+        super.onDestroy();
+    }
+
     private boolean canRender(int generation) {
         return generation == loadGeneration && !isFinishing() && !isDestroyed();
     }
 
     private int columnCount(boolean live) {
-        int availableWidth = getResources().getConfiguration().screenWidthDp - 64;
+        int availableWidth = getResources().getConfiguration().screenWidthDp - 264;
         return Math.max(2, Math.min(live ? 5 : 6, availableWidth / (live ? 155 : 115)));
     }
 
@@ -301,9 +424,9 @@ public final class MainActivity extends Activity {
         void setItems(List<SourceConfig.MediaItem> items) {
             List<SourceConfig.MediaItem> previous = this.items;
             this.items = items;
-            if (items.size() >= previous.size() && items.subList(0, previous.size()).equals(previous)) {
+            if (items.size() > previous.size() && items.subList(0, previous.size()).equals(previous)) {
                 notifyItemRangeInserted(previous.size(), items.size() - previous.size());
-            } else {
+            } else if (!items.equals(previous)) {
                 notifyDataSetChanged();
             }
         }
