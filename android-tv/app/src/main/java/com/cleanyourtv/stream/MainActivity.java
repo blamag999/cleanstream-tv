@@ -313,7 +313,7 @@ public final class MainActivity extends Activity {
         public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             View v = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_media, parent, false);
             Holder holder = new Holder(v);
-            holder.poster.getLayoutParams().height = dp(live ? 74 : 168);
+            holder.poster.getLayoutParams().height = dp(live ? 74 : 145);
             holder.poster.setScaleType(live ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
             if (live) holder.poster.setPadding(dp(9), dp(5), dp(9), dp(5));
             return holder;

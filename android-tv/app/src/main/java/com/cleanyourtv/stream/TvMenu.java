@@ -49,6 +49,7 @@ final class TvMenu {
             TextView row = new TextView(activity, null, 0, R.style.TvMenuRow);
             row.setText(options[i]);
             row.setSelected(i == selected);
+            row.setFocusableInTouchMode(true);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 42));
             params.topMargin = dp(activity, 3);
