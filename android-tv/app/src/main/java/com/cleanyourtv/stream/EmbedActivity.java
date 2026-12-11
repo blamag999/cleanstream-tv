@@ -2,12 +2,15 @@ package com.cleanyourtv.stream;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -19,6 +22,7 @@ public final class EmbedActivity extends Activity {
     private FrameLayout content;
     private WebView webView;
     private View fullscreen;
+    private boolean loadFailed;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -37,6 +41,7 @@ public final class EmbedActivity extends Activity {
             finish();
             return;
         }
+        webView.setBackgroundColor(Color.BLACK);
         content = new FrameLayout(this);
         content.setBackgroundColor(Color.BLACK);
         content.setKeepScreenOn(true);
@@ -55,6 +60,16 @@ public final class EmbedActivity extends Activity {
                 Uri next = request.getUrl();
                 return !"https".equals(next.getScheme())
                         || (request.isForMainFrame() && !page.getHost().equalsIgnoreCase(next.getHost()));
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame()) showLoadFailure();
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+                if (request.isForMainFrame()) showLoadFailure();
             }
         });
         webView.setWebChromeClient(new WebChromeClient() {
@@ -77,6 +92,17 @@ public final class EmbedActivity extends Activity {
         });
         webView.loadUrl(page.toString());
         webView.requestFocus();
+    }
+
+    private void showLoadFailure() {
+        if (loadFailed || isFinishing() || isDestroyed()) return;
+        loadFailed = true;
+        webView.setVisibility(View.INVISIBLE);
+        new AlertDialog.Builder(this)
+                .setMessage(R.string.web_player_failed)
+                .setPositiveButton(R.string.back_to_detail, (dialog, which) -> finish())
+                .setOnCancelListener(dialog -> finish())
+                .show();
     }
 
     private void closeFullscreen() {

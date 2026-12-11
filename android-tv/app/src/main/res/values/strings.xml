@@ -41,4 +41,6 @@
     <string name="load_failed">Không tải được danh mục. Vui lòng thử lại.</string>
     <string name="playback_settings">Cài đặt phát</string>
     <string name='web_player_unavailable'>Thiết bị chưa có trình phát web.</string>
+    <string name="web_player_failed">Không tải được trình phát của nguồn này.</string>
+    <string name="back_to_detail">Quay lại</string>
 </resources>
