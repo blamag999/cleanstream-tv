@@ -33,35 +33,26 @@
       }
     },
     {
-      "id": "public-json-example",
-      "name": "Kho Phim API JSON (Mẫu cấu hình)",
+      "id": "kkphim",
+      "name": "KKPhim",
       "type": "json_api",
       "catalogType": "movie",
-      "enabled": false,
-      "baseUrl": "https://example.com/api",
-      "catalogUrl": "https://example.com/api/movies?page={page}",
-      "searchUrl": "https://example.com/api/search?q={query}",
-      "detailUrl": "https://example.com/api/movie/{id}",
+      "enabled": true,
+      "baseUrl": "https://phimapi.com/uploads/movies/",
+      "catalogUrl": "https://phimapi.com/v1/api/danh-sach/phim-le?page={page}&limit=20",
+      "searchUrl": "https://phimapi.com/v1/api/tim-kiem?keyword={query}&limit=20",
+      "detailUrl": "https://phimapi.com/phim/{id}",
       "fields": {
-        "items": "items",
+        "items": "data.items",
         "id": "slug",
         "name": "name",
         "poster": "poster_url",
         "description": "content",
         "year": "year",
+        "detailRoot": "movie",
         "episodes": "episodes",
         "episodeTitle": "name",
         "streamUrl": "link_m3u8"
-      },
-      "adFilter": {
-        "enabled": true,
-        "stripDiscontinuityAds": true,
-        "skipIntroSeconds": 0,
-        "skipRanges": [
-          { "from": "00:00", "to": "00:15" },
-          { "from": "15:00", "to": "15:30" }
-        ],
-        "adPatterns": []
       }
     }
   ]
