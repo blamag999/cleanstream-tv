@@ -1,0 +1,8 @@
+node_modules/
+.wrangler/
+android-tv/.gradle/
+android-tv/build/
+android-tv/app/build/
+android-tv/local.properties
+*.iml
+.idea/

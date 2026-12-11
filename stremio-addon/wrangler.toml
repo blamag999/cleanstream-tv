@@ -1,0 +1,9 @@
+name = "stremio-clean-addon"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+# Optional: point to a raw GitHub URL of your sources.json so you can edit sources without redeploying.
+# Example: SOURCES_URL = "https://raw.githubusercontent.com/blamag999/stremio-sources/main/sources.json"
+SOURCES_URL = ""
+CACHE_TTL_SECONDS = "60"

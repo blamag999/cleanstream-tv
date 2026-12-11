@@ -1,0 +1,353 @@
+package com.cleanyourtv.stream;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Loads shared sources.json (remote URL or bundled asset) and fetches M3U / JSON API items. */
+public final class SourceConfig {
+
+    public static final String PREFS = "cleanstream_prefs";
+    public static final String KEY_SOURCES_URL = "sources_url";
+    private static final String KEY_SKIP_PREFIX = "skip_override_";
+    private static final Pattern M3U_ATTR = Pattern.compile("([a-zA-Z0-9_-]+)=\"([^\"]*)\"");
+
+    public static final class Source {
+        public final String id;
+        public final String name;
+        public final String type; // "m3u" or "json_api"
+        public final String url;
+        public final String baseUrl;
+        public final String catalogUrl;
+        public final String detailUrl;
+        public final JSONObject fields;
+        public final List<SkipRanges.Range> defaultSkipRanges;
+
+        Source(String id, String name, String type, String url, String baseUrl,
+               String catalogUrl, String detailUrl, JSONObject fields,
+               List<SkipRanges.Range> defaultSkipRanges) {
+            this.id = id;
+            this.name = name;
+            this.type = type;
+            this.url = url;
+            this.baseUrl = baseUrl;
+            this.catalogUrl = catalogUrl;
+            this.detailUrl = detailUrl;
+            this.fields = fields != null ? fields : new JSONObject();
+            this.defaultSkipRanges = defaultSkipRanges;
+        }
+    }
+
+    public static final class MediaItem {
+        public final String sourceId;
+        public final String id;
+        public final String title;
+        public final String poster;
+        public final String summary;
+        public final String directStreamUrl;
+
+        public MediaItem(String sourceId, String id, String title, String poster, String summary, String directStreamUrl) {
+            this.sourceId = sourceId;
+            this.id = id;
+            this.title = title;
+            this.poster = poster;
+            this.summary = summary;
+            this.directStreamUrl = directStreamUrl;
+        }
+    }
+
+    public static final class StreamLink {
+        public final String label;
+        public final String url;
+
+        public StreamLink(String label, String url) {
+            this.label = label;
+            this.url = url;
+        }
+    }
+
+    public static final class DetailResult {
+        public final String title;
+        public final String poster;
+        public final String summary;
+        public final List<StreamLink> links;
+
+        public DetailResult(String title, String poster, String summary, List<StreamLink> links) {
+            this.title = title;
+            this.poster = poster;
+            this.summary = summary;
+            this.links = links;
+        }
+    }
+
+    private SourceConfig() {}
+
+    public static String getSourcesUrl(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_SOURCES_URL, "").trim();
+    }
+
+    public static void setSourcesUrl(Context ctx, String url) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putString(KEY_SOURCES_URL, url == null ? "" : url.trim()).apply();
+    }
+
+    public static List<SkipRanges.Range> effectiveSkipRanges(Context ctx, Source source) {
+        SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String key = KEY_SKIP_PREFIX + source.id;
+        if (prefs.contains(key)) {
+            return SkipRanges.parseText(prefs.getString(key, ""));
+        }
+        return source.defaultSkipRanges;
+    }
+
+    public static void saveSkipRangesOverride(Context ctx, String sourceId, String rawText) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putString(KEY_SKIP_PREFIX + sourceId, rawText == null ? "" : rawText.trim()).apply();
+    }
+
+    public static List<Source> loadSources(Context ctx) {
+        String text = null;
+        String remoteUrl = getSourcesUrl(ctx);
+        if (!remoteUrl.isEmpty()) {
+            try {
+                text = httpGet(remoteUrl);
+            } catch (IOException ignored) {
+            }
+        }
+        if (text == null || text.isEmpty()) {
+            text = readAsset(ctx, "sources.json");
+        }
+        return parseSourcesJson(text);
+    }
+
+    public static List<Source> parseSourcesJson(String text) {
+        List<Source> out = new ArrayList<>();
+        if (text == null || text.isEmpty()) return out;
+        try {
+            JSONObject root = new JSONObject(text);
+            JSONArray arr = root.optJSONArray("sources");
+            if (arr == null) return out;
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject s = arr.optJSONObject(i);
+                if (s == null || !s.optBoolean("enabled", true)) continue;
+                JSONObject adFilter = s.optJSONObject("adFilter");
+                List<SkipRanges.Range> ranges = adFilter != null
+                        ? SkipRanges.fromJson(adFilter.optJSONArray("skipRanges"), adFilter.optLong("skipIntroSeconds", 0L))
+                        : new ArrayList<>();
+                out.add(new Source(
+                        s.optString("id", "src-" + i),
+                        s.optString("name", "Source " + (i + 1)),
+                        s.optString("type", "m3u"),
+                        s.optString("url", ""),
+                        s.optString("baseUrl", ""),
+                        s.optString("catalogUrl", ""),
+                        s.optString("detailUrl", ""),
+                        s.optJSONObject("fields"),
+                        ranges
+                ));
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    public static List<MediaItem> fetchItems(Source source) throws IOException {
+        if ("m3u".equals(source.type)) {
+            return parseM3u(httpGet(source.url), source.id);
+        }
+        if ("json_api".equals(source.type)) {
+            String url = source.catalogUrl.replace("{page}", "1");
+            String body = httpGet(url);
+            return parseJsonCatalog(source, body, url);
+        }
+        return new ArrayList<>();
+    }
+
+    public static DetailResult fetchDetail(Source source, MediaItem item) throws IOException {
+        List<StreamLink> links = new ArrayList<>();
+        if ("m3u".equals(source.type) || source.detailUrl.isEmpty()) {
+            if (item.directStreamUrl != null && !item.directStreamUrl.isEmpty()) {
+                links.add(new StreamLink(item.title, item.directStreamUrl));
+            }
+            return new DetailResult(item.title, item.poster, item.summary, links);
+        }
+        String url = source.detailUrl.replace("{id}", item.id);
+        String body = httpGet(url);
+        try {
+            JSONObject json = new JSONObject(body);
+            JSONObject f = source.fields;
+            Object rootObj = f.has("detailRoot") ? getByPath(json, f.optString("detailRoot")) : json;
+            JSONObject root = rootObj instanceof JSONObject ? (JSONObject) rootObj : json;
+
+            String title = stringAt(root, f.optString("name", "name"), item.title);
+            String poster = resolveUrl(stringAt(root, f.optString("poster", "poster"), item.poster), source.baseUrl);
+            String summary = stripHtml(stringAt(root, f.optString("description", "description"), item.summary));
+
+            String epField = f.optString("episodes", "episodes");
+            Object epsObj = getByPath(json, epField);
+            if (epsObj == null) epsObj = getByPath(root, epField);
+            String epTitleKey = f.optString("episodeTitle", "name");
+            String streamKey = f.optString("streamUrl", "link_m3u8");
+
+            if (epsObj instanceof JSONArray) {
+                JSONArray arr = (JSONArray) epsObj;
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject entry = arr.optJSONObject(i);
+                    if (entry == null) continue;
+                    JSONArray serverData = entry.optJSONArray("server_data");
+                    if (serverData != null) {
+                        String srv = entry.optString("server_name", source.name);
+                        for (int j = 0; j < serverData.length(); j++) {
+                            JSONObject ep = serverData.optJSONObject(j);
+                            if (ep == null) continue;
+                            String link = stringAt(ep, streamKey, "");
+                            if (!link.isEmpty()) {
+                                links.add(new StreamLink(srv + " · " + stringAt(ep, epTitleKey, "Tập " + (j + 1)), link));
+                            }
+                        }
+                    } else {
+                        String link = stringAt(entry, streamKey, "");
+                        if (!link.isEmpty()) {
+                            links.add(new StreamLink(stringAt(entry, epTitleKey, "Link " + (i + 1)), link));
+                        }
+                    }
+                }
+            } else {
+                String direct = stringAt(root, streamKey, item.directStreamUrl);
+                if (!direct.isEmpty()) links.add(new StreamLink(title, direct));
+            }
+            return new DetailResult(title, poster, summary, links);
+        } catch (Exception e) {
+            return new DetailResult(item.title, item.poster, item.summary, links);
+        }
+    }
+
+    private static List<MediaItem> parseM3u(String text, String sourceId) {
+        List<MediaItem> out = new ArrayList<>();
+        String title = null, poster = "", group = "";
+        int idx = 0;
+        for (String raw : text.split("\\r?\\n")) {
+            String line = raw.trim();
+            if (line.isEmpty()) continue;
+            if (line.startsWith("#EXTINF:")) {
+                poster = "";
+                group = "";
+                Matcher m = M3U_ATTR.matcher(line);
+                while (m.find()) {
+                    String k = m.group(1).toLowerCase();
+                    if ("tvg-logo".equals(k)) poster = m.group(2);
+                    else if ("group-title".equals(k)) group = m.group(2);
+                }
+                int comma = line.lastIndexOf(',');
+                title = comma >= 0 ? line.substring(comma + 1).trim() : "Stream " + (idx + 1);
+            } else if (!line.startsWith("#") && (line.startsWith("http://") || line.startsWith("https://"))) {
+                out.add(new MediaItem(sourceId, String.valueOf(idx++),
+                        title != null && !title.isEmpty() ? title : "Stream " + idx,
+                        poster, group, line));
+                title = null;
+            }
+        }
+        return out;
+    }
+
+    private static List<MediaItem> parseJsonCatalog(Source source, String body, String baseUrl) {
+        List<MediaItem> out = new ArrayList<>();
+        try {
+            Object parsed = body.trim().startsWith("[") ? new JSONArray(body) : new JSONObject(body);
+            JSONObject f = source.fields;
+            Object listObj = f.has("items") && parsed instanceof JSONObject
+                    ? getByPath((JSONObject) parsed, f.optString("items"))
+                    : parsed;
+            if (!(listObj instanceof JSONArray)) return out;
+            JSONArray arr = (JSONArray) listObj;
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject obj = arr.optJSONObject(i);
+                if (obj == null) continue;
+                String id = stringAt(obj, f.optString("id", "id"), "");
+                String title = stringAt(obj, f.optString("name", "name"), "");
+                if (id.isEmpty() || title.isEmpty()) continue;
+                String poster = resolveUrl(stringAt(obj, f.optString("poster", "poster"), ""), source.baseUrl.isEmpty() ? baseUrl : source.baseUrl);
+                String summary = stripHtml(stringAt(obj, f.optString("description", "description"), ""));
+                String direct = stringAt(obj, f.optString("streamUrl", "link_m3u8"), "");
+                out.add(new MediaItem(source.id, id, title, poster, summary, direct));
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    private static Object getByPath(JSONObject obj, String path) {
+        if (obj == null || path == null || path.isEmpty()) return null;
+        Object cur = obj;
+        for (String part : path.split("\\.")) {
+            if (!(cur instanceof JSONObject)) return null;
+            cur = ((JSONObject) cur).opt(part);
+            if (cur == null || cur == JSONObject.NULL) return null;
+        }
+        return cur;
+    }
+
+    private static String stringAt(JSONObject obj, String path, String fallback) {
+        Object val = getByPath(obj, path);
+        if (val == null) return fallback != null ? fallback : "";
+        String s = String.valueOf(val).trim();
+        return s.isEmpty() ? (fallback != null ? fallback : "") : s;
+    }
+
+    private static String resolveUrl(String raw, String base) {
+        if (raw == null || raw.isEmpty()) return "";
+        if (raw.startsWith("http://") || raw.startsWith("https://")) return raw;
+        try {
+            return URI.create(base).resolve(raw).toString();
+        } catch (Exception e) {
+            return raw;
+        }
+    }
+
+    private static String stripHtml(String s) {
+        return s == null ? "" : s.replaceAll("<[^>]+>", "").trim();
+    }
+
+    public static String httpGet(String urlStr) throws IOException {
+        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+        conn.setConnectTimeout(10_000);
+        conn.setReadTimeout(15_000);
+        conn.setInstanceFollowRedirects(true);
+        conn.setRequestProperty("User-Agent", "CleanStreamTV/1.0");
+        try (InputStream in = conn.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+            return out.toString(StandardCharsets.UTF_8.name());
+        } finally {
+            conn.disconnect();
+        }
+    }
+
+    private static String readAsset(Context ctx, String name) {
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(ctx.getAssets().open(name), StandardCharsets.UTF_8))) {
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line).append('\n');
+            return sb.toString();
+        } catch (IOException e) {
+            return "";
+        }
+    }
+}

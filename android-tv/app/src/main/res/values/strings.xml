@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CleanStream</string>
+    <string name="search_hint">Tìm kiếm…</string>
+    <string name="btn_refresh">Làm mới nguồn</string>
+    <string name="btn_config">Nguồn JSON</string>
+    <string name="loading">Đang tải danh sách…</string>
+    <string name="empty_list">Không có nội dung nào.</string>
+    <string name="links_header">Link xem / Tập phim</string>
+    <string name="no_summary">Chưa có thông tin tóm tắt.</string>
+    <string name="no_links">Không tìm thấy link phát cho mục này.</string>
+    <string name="skip_ranges_btn">Mốc tua quảng cáo</string>
+    <string name="skip_ranges_title">Mốc tự tua quảng cáo (%1$s)</string>
+    <string name="skip_ranges_hint">Nhập các mốc cách nhau bằng dấu phẩy, ví dụ:\n00:00-00:15, 15:00-15:30</string>
+    <string name="sources_url_title">Đường dẫn sources.json</string>
+    <string name="sources_url_hint">Dán link Raw GitHub của sources.json (để trống = dùng file mặc định trong app)</string>
+    <string name="save">Lưu</string>
+    <string name="cancel">Hủy</string>
+    <string name="saved_reloading">Đã lưu — đang tải lại…</string>
+    <string name="auto_skipped">Đã tự bỏ qua quảng cáo → %1$s</string>
+    <string name="quick_skip">Tua nhanh +30s</string>
+</resources>

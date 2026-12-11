@@ -1,0 +1,68 @@
+{
+  "addonName": "CleanTV Sources",
+  "addonDescription": "Gom nguồn công khai (M3U/M3U8 & JSON API) cho Stremio kèm lọc quảng cáo HLS.",
+  "defaultAdFilter": {
+    "enabled": true,
+    "stripDiscontinuityAds": true,
+    "minAdBlockSeconds": 5,
+    "maxAdBlockSeconds": 90,
+    "adPatterns": [
+      "doubleclick",
+      "googlesyndication",
+      "googleads",
+      "/ads/",
+      "/ad/",
+      "advert",
+      "preroll",
+      "midroll",
+      "sponsor",
+      "promo"
+    ]
+  },
+  "sources": [
+    {
+      "id": "public-m3u-example",
+      "name": "Kênh / Playlist M3U Công Khai",
+      "type": "m3u",
+      "catalogType": "tv",
+      "enabled": true,
+      "url": "https://iptv-org.github.io/iptv/countries/vn.m3u",
+      "adFilter": {
+        "enabled": true,
+        "skipIntroSeconds": 0
+      }
+    },
+    {
+      "id": "public-json-example",
+      "name": "Kho Phim API JSON (Mẫu cấu hình)",
+      "type": "json_api",
+      "catalogType": "movie",
+      "enabled": false,
+      "baseUrl": "https://example.com/api",
+      "catalogUrl": "https://example.com/api/movies?page={page}",
+      "searchUrl": "https://example.com/api/search?q={query}",
+      "detailUrl": "https://example.com/api/movie/{id}",
+      "fields": {
+        "items": "items",
+        "id": "slug",
+        "name": "name",
+        "poster": "poster_url",
+        "description": "content",
+        "year": "year",
+        "episodes": "episodes",
+        "episodeTitle": "name",
+        "streamUrl": "link_m3u8"
+      },
+      "adFilter": {
+        "enabled": true,
+        "stripDiscontinuityAds": true,
+        "skipIntroSeconds": 0,
+        "skipRanges": [
+          { "from": "00:00", "to": "00:15" },
+          { "from": "15:00", "to": "15:30" }
+        ],
+        "adPatterns": []
+      }
+    }
+  ]
+}
