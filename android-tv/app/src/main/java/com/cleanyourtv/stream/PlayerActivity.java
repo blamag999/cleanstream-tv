@@ -75,8 +75,19 @@ public final class PlayerActivity extends Activity {
         @Override
         public void run() {
             if (player == null) return;
+            long delay = 500L;
             if (player.isPlaying() && player.isCurrentMediaItemSeekable()) {
                 long pos = player.getCurrentPosition();
+                long duration = player.getDuration();
+                if (!completed && hasFixedDuration()) {
+                    if (PlaybackEnd.reachedEnd(pos, duration)) {
+                        finishPlayback();
+                        handler.postDelayed(this, delay);
+                        return;
+                    }
+                    delay = Math.max(25L, Math.min(delay,
+                            Math.round((duration - pos) / player.getPlaybackParameters().speed)));
+                }
                 long now = android.os.SystemClock.elapsedRealtime();
                 if (now - lastSavedAt >= SAVE_INTERVAL_MS) {
                     saveProgress();
@@ -91,7 +102,7 @@ public final class PlayerActivity extends Activity {
                     lastSkippedTarget = -1L;
                 }
             }
-            handler.postDelayed(this, 500L);
+            handler.postDelayed(this, delay);
         }
     };
 
@@ -183,6 +194,11 @@ public final class PlayerActivity extends Activity {
         if (backdrop != null) backdrop.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         View settings = playerView.findViewById(androidx.media3.ui.R.id.exo_settings);
         if (settings != null) settings.setOnClickListener(v -> showPlaybackSettings());
+        if (playPauseControl != null) playPauseControl.setOnClickListener(v -> {
+            if (player == null) return;
+            togglePlayback();
+            playerView.showController();
+        });
         playerView.setShowPreviousButton(false);
         playerView.setShowNextButton(false);
     }
@@ -291,7 +307,8 @@ public final class PlayerActivity extends Activity {
                 if (entry.episode.equals(alternative.label)) return entry.position;
             }
         }
-        return legacyPrefs().getLong(KEY_RESUME_PREFIX + link.url.hashCode(), 0L);
+        return WatchHistory.canResumeLegacy(this, item)
+                ? legacyPrefs().getLong(KEY_RESUME_PREFIX + link.url.hashCode(), 0L) : 0L;
     }
 
     private void startLink(SourceConfig.StreamLink link, long position, boolean autoplay) {
@@ -316,27 +333,21 @@ public final class PlayerActivity extends Activity {
             player.addListener(new Player.Listener() {
                 @Override public void onPlaybackStateChanged(int state) {
                     if (state == Player.STATE_READY) playbackReady = true;
-                    if (state == Player.STATE_ENDED) {
-                        completed = true;
-                        savedPosition = 0L;
-                        if (trackHistory) {
-                            WatchHistory.Entry progress = WatchHistory.find(PlayerActivity.this, item);
-                            if (progress != null) {
-                                for (SourceConfig.StreamLink alternative : episodes.get(episodeIndex)) {
-                                    if (alternative.label.equals(progress.episode)) {
-                                        WatchHistory.complete(PlayerActivity.this, item, progress.episode);
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                        legacyPrefs().edit().remove(KEY_RESUME_PREFIX + currentLink.url.hashCode()).apply();
-                        maybeQueueNextEpisode();
-                    }
+                    if (state == Player.STATE_ENDED) finishPlayback();
                     updatePauseIndicator();
                 }
                 @Override public void onPlayWhenReadyChanged(boolean ready, int reason) {
                     updatePauseIndicator();
+                }
+                @Override public void onPositionDiscontinuity(Player.PositionInfo oldPosition,
+                        Player.PositionInfo newPosition, int reason) {
+                    if (completed && reason == Player.DISCONTINUITY_REASON_SEEK
+                            && hasFixedDuration()
+                            && newPosition.positionMs < player.getDuration()) {
+                        completed = false;
+                        clearNextEpisode();
+                        updatePauseIndicator();
+                    }
                 }
                 @Override public void onPlayerError(PlaybackException error) {
                     showPlaybackError();
@@ -349,6 +360,46 @@ public final class PlayerActivity extends Activity {
         player.prepare();
         player.setPlayWhenReady(autoplay);
         updatePauseIndicator();
+    }
+
+    private boolean hasFixedDuration() {
+        return player != null && player.isCurrentMediaItemSeekable() && !player.isCurrentMediaItemLive()
+                && player.getDuration() > 0;
+    }
+
+    private void finishPlayback() {
+        if (completed || currentLink == null) return;
+        completed = true;
+        savedPosition = 0L;
+        player.pause();
+        clearEpisodeProgress();
+        updatePauseIndicator();
+        maybeQueueNextEpisode();
+    }
+
+    private void clearEpisodeProgress() {
+        if (!trackHistory || currentLink == null) return;
+        WatchHistory.Entry progress = WatchHistory.find(this, item);
+        SharedPreferences.Editor legacy = legacyPrefs().edit();
+        for (SourceConfig.StreamLink alternative : episodes.get(episodeIndex)) {
+            if (progress != null && alternative.label.equals(progress.episode)) {
+                WatchHistory.complete(this, item, progress.episode);
+            }
+            legacy.remove(KEY_RESUME_PREFIX + alternative.url.hashCode());
+        }
+        legacy.apply();
+    }
+
+    private void saveWhenLeaving() {
+        if (trackHistory && playbackReady && !completed && hasFixedDuration()) {
+            long position = player.getCurrentPosition();
+            long duration = player.getDuration();
+            if (PlaybackEnd.reachedEnd(position, duration) || PlaybackEnd.withinCredits(position, duration)) {
+                clearEpisodeProgress();
+                return;
+            }
+        }
+        saveProgress();
     }
 
     private void updatePauseIndicator() {
@@ -695,7 +746,7 @@ public final class PlayerActivity extends Activity {
 
     @Override
     protected void onPause() {
-        saveProgress();
+        saveWhenLeaving();
         super.onPause();
     }
 
@@ -706,7 +757,7 @@ public final class PlayerActivity extends Activity {
         clearNextEpisode();
         handler.removeCallbacksAndMessages(null);
         if (player != null) {
-            saveProgress();
+            saveWhenLeaving();
             savedPosition = completed ? 0L : player.getCurrentPosition();
             playWhenReady = player.getPlayWhenReady();
             playerView.setPlayer(null);

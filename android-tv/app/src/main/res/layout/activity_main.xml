@@ -109,6 +109,29 @@
                 android:textColor="#B3FFFFFF"
                 android:textSize="16sp" />
 
+            <LinearLayout
+                android:id="@+id/watchUndoBar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/watchUndoMessage"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/watch_removed"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/watchUndoAction"
+                    style="@style/PillButton"
+                    android:text="@string/undo_watch_remove" />
+            </LinearLayout>
+
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/grid"
                 android:layout_width="match_parent"

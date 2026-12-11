@@ -67,4 +67,9 @@
     <string name="next_episode_cancelled">Đã hủy tự chuyển tập</string>
     <string name="movie_sources_settings">Nguồn phim trên thanh bên</string>
     <string name="no_movie_sources">Chưa có nguồn phim để thiết lập.</string>
+    <string name="watch_item_menu">Đang xem</string>
+    <string name="watch_resume">Xem tiếp</string>
+    <string name="watch_remove">Bỏ khỏi Đang xem</string>
+    <string name="watch_removed">Đã bỏ khỏi Đang xem</string>
+    <string name="undo_watch_remove">Hoàn tác</string>
 </resources>

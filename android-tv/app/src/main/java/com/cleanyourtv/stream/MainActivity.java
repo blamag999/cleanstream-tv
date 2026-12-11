@@ -66,6 +66,11 @@ public final class MainActivity extends Activity {
     private RecyclerView grid;
     private MediaAdapter adapter;
     private TextView statusText;
+    private View watchUndoBar;
+    private View watchUndoAction;
+    private WatchHistory.Entry removedEntry;
+    private int removedPosition;
+    private final Runnable dismissWatchUndo = () -> closeWatchUndo(true);
     private TextView focusedTitle;
     private final ViewTreeObserver.OnGlobalFocusChangeListener gridFocusListener =
             (oldFocus, newFocus) -> updateFocusedTitle(newFocus);
@@ -79,6 +84,9 @@ public final class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
         grid = findViewById(R.id.grid);
         statusText = findViewById(R.id.statusText);
+        watchUndoBar = findViewById(R.id.watchUndoBar);
+        watchUndoAction = findViewById(R.id.watchUndoAction);
+        watchUndoAction.setOnClickListener(v -> undoWatchRemoval());
         focusedTitle = findViewById(R.id.focusedTitle);
         grid.getViewTreeObserver().addOnGlobalFocusChangeListener(gridFocusListener);
         sidebar = findViewById(R.id.categorySidebar);
@@ -193,6 +201,7 @@ public final class MainActivity extends Activity {
     }
 
     private void selectGlobalSearch() {
+        closeWatchUndo(false);
         ++loadGeneration;
         globalSearch = true;
         historyMode = false;
@@ -236,6 +245,58 @@ public final class MainActivity extends Activity {
         adapter.setItems(items);
         statusText.setText(R.string.continue_watching_empty);
         statusText.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    private boolean showWatchItemMenu(MediaAdapter.Holder holder, SourceConfig.Source source,
+                                      SourceConfig.MediaItem item) {
+        int position = holder.getBindingAdapterPosition();
+        if (!historyMode || position == RecyclerView.NO_POSITION) return false;
+        TvMenu.show(this, R.string.watch_item_menu, new CharSequence[] {
+                getString(R.string.watch_resume), getString(R.string.watch_remove)
+        }, -1, choice -> {
+            if (choice == 0) {
+                PlayerActivity.launch(this, source, item);
+            } else {
+                removeWatchItem(item, position);
+            }
+        });
+        return true;
+    }
+
+    private void removeWatchItem(SourceConfig.MediaItem item, int position) {
+        WatchHistory.Entry removed = WatchHistory.remove(this, item);
+        if (removed == null) return;
+        removedEntry = removed;
+        removedPosition = Math.max(0, position);
+        renderHistory();
+        watchUndoBar.setVisibility(View.VISIBLE);
+        watchUndoAction.requestFocus();
+        main.removeCallbacks(dismissWatchUndo);
+        main.postDelayed(dismissWatchUndo, 7_000);
+    }
+
+    private void undoWatchRemoval() {
+        if (removedEntry == null) return;
+        WatchHistory.restore(this, removedEntry);
+        renderHistory();
+        closeWatchUndo(true);
+    }
+
+    private void closeWatchUndo(boolean restoreFocus) {
+        main.removeCallbacks(dismissWatchUndo);
+        removedEntry = null;
+        boolean hadFocus = watchUndoBar.hasFocus();
+        watchUndoBar.setVisibility(View.GONE);
+        if (!restoreFocus || !hadFocus || !historyMode) return;
+        View historyRow = sidebar.getChildAt(0);
+        if (historyRow != null) historyRow.requestFocus();
+        if (adapter == null || adapter.getItemCount() == 0) return;
+        int position = Math.min(removedPosition, adapter.getItemCount() - 1);
+        grid.post(() -> {
+            if (!historyMode || (historyRow != null && !historyRow.hasFocus())) return;
+            RecyclerView.ViewHolder holder = grid.findViewHolderForAdapterPosition(position);
+            if (holder != null) holder.itemView.requestFocus();
+        });
     }
 
     private void searchAllSources() {
@@ -416,6 +477,7 @@ public final class MainActivity extends Activity {
     }
 
     private void reloadSources() {
+        closeWatchUndo(false);
         int generation = ++loadGeneration;
         String categoryId = selected == null ? null : selected.id;
         boolean restoreGlobal = globalSearch;
@@ -457,6 +519,7 @@ public final class MainActivity extends Activity {
     }
 
     private void selectCategory(SourceConfig.Source source) {
+        closeWatchUndo(false);
         ++loadGeneration;
         selected = source;
         globalSearch = false;
@@ -545,6 +608,13 @@ public final class MainActivity extends Activity {
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             View focused = getCurrentFocus();
+            if (historyMode && event.getKeyCode() == KeyEvent.KEYCODE_MENU && focused != null) {
+                RecyclerView.ViewHolder holder = grid.findContainingViewHolder(focused);
+                if (holder != null && holder.itemView.isLongClickable()) {
+                    if (event.getRepeatCount() == 0) holder.itemView.performLongClick();
+                    return true;
+                }
+            }
             if (focused != null && event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT
                     && focused.getParent() == sidebar && focusClosest(grid, focused, true)) {
                 return true;
@@ -723,6 +793,8 @@ public final class MainActivity extends Activity {
             ImageLoader.load(holder.poster, item.poster);
             holder.itemView.setOnClickListener(destination == null ? null
                     : v -> PlayerActivity.launch(MainActivity.this, destination, item));
+            holder.itemView.setOnLongClickListener(horizontal && destination != null
+                    ? v -> showWatchItemMenu(holder, destination, item) : null);
         }
 
         @Override

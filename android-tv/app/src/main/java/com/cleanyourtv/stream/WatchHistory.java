@@ -52,15 +52,35 @@ final class WatchHistory {
     }
 
     static void save(Context context, SourceConfig.MediaItem item, String episode, long position) {
+        write(context, new Entry(item, episode, position, System.currentTimeMillis()));
+    }
+
+    static boolean canResumeLegacy(Context context, SourceConfig.MediaItem item) {
+        return !prefs(context).getBoolean("removed_" + key(item), false);
+    }
+
+    static Entry remove(Context context, SourceConfig.MediaItem item) {
+        Entry entry = find(context, item);
+        if (entry != null) prefs(context).edit().remove(key(item))
+                .putBoolean("removed_" + key(item), true).apply();
+        return entry;
+    }
+
+    static void restore(Context context, Entry entry) {
+        if (find(context, entry.item) == null) write(context, entry);
+    }
+
+    private static void write(Context context, Entry entry) {
+        SourceConfig.MediaItem item = entry.item;
         try {
             JSONObject json = new JSONObject();
             json.put("source", item.sourceId);
             json.put("id", item.id);
             json.put("title", item.title);
             json.put("poster", item.poster);
-            json.put("episode", episode);
-            json.put("position", position);
-            json.put("updatedAt", System.currentTimeMillis());
+            json.put("episode", entry.episode);
+            json.put("position", entry.position);
+            json.put("updatedAt", entry.updatedAt);
             prefs(context).edit().putString(key(item), json.toString()).apply();
         } catch (JSONException e) {
             throw new IllegalStateException("Could not serialize playback progress", e);
