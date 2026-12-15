@@ -42,6 +42,9 @@ public final class SourceConfig {
         public final String catalogUrl;
         public final String searchUrl;
         public final String detailUrl;
+        public final String catalogFallbackUrl;
+        public final String searchFallbackUrl;
+        public final String detailFallbackUrl;
         public final String providerId;
         public final String providerName;
         public final boolean series;
@@ -49,7 +52,8 @@ public final class SourceConfig {
         public final List<SkipRanges.Range> defaultSkipRanges;
 
         Source(String id, String name, String type, String url, String baseUrl,
-               String catalogUrl, String searchUrl, String detailUrl, JSONObject fields,
+               String catalogUrl, String searchUrl, String detailUrl,
+               String catalogFallbackUrl, String searchFallbackUrl, String detailFallbackUrl, JSONObject fields,
                List<SkipRanges.Range> defaultSkipRanges, String providerId, String providerName, boolean series) {
             this.id = id;
             this.name = name;
@@ -59,6 +63,9 @@ public final class SourceConfig {
             this.catalogUrl = catalogUrl;
             this.searchUrl = searchUrl;
             this.detailUrl = detailUrl;
+            this.catalogFallbackUrl = catalogFallbackUrl;
+            this.searchFallbackUrl = searchFallbackUrl;
+            this.detailFallbackUrl = detailFallbackUrl;
             this.fields = fields != null ? fields : new JSONObject();
             this.defaultSkipRanges = defaultSkipRanges;
             this.providerId = providerId;
@@ -187,6 +194,9 @@ public final class SourceConfig {
                         s.optString("catalogUrl", ""),
                         s.optString("searchUrl", ""),
                         s.optString("detailUrl", ""),
+                        s.optString("catalogFallbackUrl", ""),
+                        s.optString("searchFallbackUrl", ""),
+                        s.optString("detailFallbackUrl", ""),
                         s.optJSONObject("fields"),
                         ranges,
                         s.optString("providerId", s.optString("id", "src-" + i)),
@@ -205,15 +215,28 @@ public final class SourceConfig {
         }
         if ("json_api".equals(source.type)) {
             String url = source.catalogUrl.replace("{page}", Integer.toString(page));
-            String body = httpGet(url);
-            return parseJsonCatalog(source, body, url);
+            try {
+                List<MediaItem> items = parseJsonCatalog(source, httpGet(url), url);
+                if (!items.isEmpty() || source.catalogFallbackUrl.isEmpty()) return items;
+            } catch (IOException e) {
+                if (source.catalogFallbackUrl.isEmpty()) throw e;
+            }
+            String fallback = source.catalogFallbackUrl.replace("{page}", Integer.toString(page));
+            return parseJsonCatalog(source, httpGet(fallback), fallback);
         }
         return new ArrayList<>();
     }
 
     public static List<MediaItem> searchItems(Source source, String query) throws IOException {
         String url = source.searchUrl.replace("{query}", Uri.encode(query)).replace("{page}", "1");
-        return parseJsonCatalog(source, httpGet(url), url);
+        try {
+            List<MediaItem> items = parseJsonCatalog(source, httpGet(url), url);
+            if (!items.isEmpty() || source.searchFallbackUrl.isEmpty()) return items;
+        } catch (IOException e) {
+            if (source.searchFallbackUrl.isEmpty()) throw e;
+        }
+        String fallback = source.searchFallbackUrl.replace("{query}", Uri.encode(query)).replace("{page}", "1");
+        return parseJsonCatalog(source, httpGet(fallback), fallback);
     }
 
     public static DetailResult fetchDetail(Source source, MediaItem item) throws IOException {
@@ -225,7 +248,13 @@ public final class SourceConfig {
             return new DetailResult(item.title, item.poster, item.summary, links, source.series);
         }
         String url = source.detailUrl.replace("{id}", item.id);
-        String body = httpGet(url);
+        String body;
+        try {
+            body = httpGet(url);
+        } catch (IOException e) {
+            if (source.detailFallbackUrl.isEmpty()) throw e;
+            body = httpGet(source.detailFallbackUrl.replace("{id}", item.id));
+        }
         try {
             JSONObject json = new JSONObject(body);
             JSONObject f = source.fields;
@@ -348,6 +377,14 @@ public final class SourceConfig {
             Object listObj = f.has("items") && parsed instanceof JSONObject
                     ? getByPath((JSONObject) parsed, f.optString("items"))
                     : parsed;
+            if (!(listObj instanceof JSONArray) && parsed instanceof JSONObject) {
+                JSONObject response = (JSONObject) parsed;
+                listObj = response.optJSONArray("items");
+                if (!(listObj instanceof JSONArray)) {
+                    JSONObject data = response.optJSONObject("data");
+                    listObj = data == null ? null : data.optJSONArray("items");
+                }
+            }
             if (!(listObj instanceof JSONArray)) return out;
             JSONArray arr = (JSONArray) listObj;
             for (int i = 0; i < arr.length(); i++) {
@@ -356,7 +393,9 @@ public final class SourceConfig {
                 String id = stringAt(obj, f.optString("id", "id"), "");
                 String title = stringAt(obj, f.optString("name", "name"), "");
                 if (id.isEmpty() || title.isEmpty()) continue;
-                String poster = resolveUrl(stringAt(obj, f.optString("poster", "poster"), ""), source.baseUrl.isEmpty() ? baseUrl : source.baseUrl);
+                String posterRaw = stringAt(obj, f.optString("poster", "poster"), "");
+                if (posterRaw.isEmpty()) posterRaw = stringAt(obj, "poster_url_webp", stringAt(obj, "thumb_url", ""));
+                String poster = resolveUrl(posterRaw, source.baseUrl.isEmpty() ? baseUrl : source.baseUrl);
                 String summary = stripHtml(stringAt(obj, f.optString("description", "description"), ""));
                 String direct = stringAt(obj, f.optString("streamUrl", "link_m3u8"), "");
                 out.add(new MediaItem(source.id, id, title, poster, summary, direct));
@@ -403,7 +442,8 @@ public final class SourceConfig {
         conn.setConnectTimeout(10_000);
         conn.setReadTimeout(15_000);
         conn.setInstanceFollowRedirects(true);
-        conn.setRequestProperty("User-Agent", "CleanStreamTV/1.0");
+        conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14; Android TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+        conn.setRequestProperty("Accept", "application/json, text/plain, */*");
         try (InputStream in = conn.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             byte[] buf = new byte[8192];
             int n;
