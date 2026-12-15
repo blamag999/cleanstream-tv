@@ -33,49 +33,77 @@ export function mergeAdFilter(defaultFilter = {}, sourceFilter = {}) {
   };
 }
 
+/**
+ * NguonC exposes its API on two public hosts. Try a fallback when the
+ * primary is blocked, returns invalid JSON, or returns an empty catalog.
+ */
+async function fetchJsonCandidates(urls, fetcher, source, pick) {
+  for (const url of urls.filter(Boolean)) {
+    try {
+      const res = await fetcher(url, {
+        headers: { Accept: 'application/json', ...(source.headers || {}) },
+      });
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (pick(data)) return data;
+    } catch {
+      // A host may fail DNS, HTTP, or JSON parsing; try the other host.
+    }
+  }
+  return null;
+}
+
 export async function fetchJsonCatalog(source, { search = '', skip = 0 } = {}, fetcher = fetch) {
   const page = Math.floor(skip / (source.pageSize || 20)) + 1;
-  const template = search && source.searchUrl ? source.searchUrl : source.catalogUrl;
+  const searching = Boolean(search && source.searchUrl);
+  const template = searching ? source.searchUrl : source.catalogUrl;
+  const fallback = searching ? source.searchFallbackUrl : source.catalogFallbackUrl;
   if (!template) return [];
 
-  const url = template
-    .replace('{page}', encodeURIComponent(String(page)))
+  const expand = (url) => url
+    ?.replace('{page}', encodeURIComponent(String(page)))
     .replace('{query}', encodeURIComponent(search));
-
-  const res = await fetcher(url, { headers: source.headers || {} });
-  if (!res.ok) return [];
-  const json = await res.json();
-
   const f = source.fields || {};
-  const list = f.items ? getByPath(json, f.items) : (Array.isArray(json) ? json : []);
-  if (!Array.isArray(list)) return [];
-
+  const getItems = (data) => {
+    if (Array.isArray(data)) return data;
+    const mapped = f.items ? getByPath(data, f.items) : null;
+    return Array.isArray(mapped) ? mapped :
+      (Array.isArray(data?.items) ? data.items :
+      (Array.isArray(data?.data?.items) ? data.data.items : []));
+  };
+  const json = await fetchJsonCandidates(
+    [expand(template), expand(fallback)], fetcher, source,
+    (data) => getItems(data).length > 0
+  );
+  if (!json) return [];
+  const list = getItems(json);
   const type = source.catalogType || 'movie';
-  return list
-    .map((entry) => {
-      const rawId = getByPath(entry, f.id || 'id');
-      const name = getByPath(entry, f.name || 'name');
-      if (rawId == null || !name) return null;
-      const posterRaw = getByPath(entry, f.poster || 'poster');
-      const poster = posterRaw ? resolveUrl(String(posterRaw), source.posterBaseUrl || source.baseUrl || url) : undefined;
-      const year = getByPath(entry, f.year || 'year');
-      return {
-        id: `ctv:${source.id}:${encodeURIComponent(String(rawId))}`,
-        type,
-        name: String(name),
-        poster,
-        releaseInfo: year ? String(year) : undefined,
-      };
-    })
-    .filter(Boolean);
+  return list.map((entry) => {
+    const rawId = getByPath(entry, f.id || 'id');
+    const name = getByPath(entry, f.name || 'name');
+    if (rawId == null || !name) return null;
+    const posterRaw = getByPath(entry, f.poster || 'poster')
+      || entry.poster_url_webp || entry.poster_url || entry.thumb_url;
+    const poster = posterRaw
+      ? resolveUrl(String(posterRaw), source.posterBaseUrl || source.baseUrl || template)
+      : undefined;
+    const year = getByPath(entry, f.year || 'year');
+    return {
+      id: `ctv:${source.id}:${encodeURIComponent(String(rawId))}`,
+      type, name: String(name), poster,
+      releaseInfo: year ? String(year) : undefined,
+    };
+  }).filter(Boolean);
 }
 
 export async function fetchJsonDetail(source, rawItemId, fetcher = fetch) {
   if (!source.detailUrl) return null;
-  const url = source.detailUrl.replace('{id}', encodeURIComponent(rawItemId));
-  const res = await fetcher(url, { headers: source.headers || {} });
-  if (!res.ok) return null;
-  return res.json();
+  const expand = (url) => url?.replace('{id}', encodeURIComponent(rawItemId));
+  return fetchJsonCandidates(
+    [expand(source.detailUrl), expand(source.detailFallbackUrl)],
+    fetcher, source,
+    (data) => Boolean(data && (getByPath(data, source.fields?.detailRoot || '') || data.movie || data.name))
+  );
 }
 
 export function extractJsonMetaAndStreams(source, rawItemId, json, proxyOrigin, defaultAdFilter) {
