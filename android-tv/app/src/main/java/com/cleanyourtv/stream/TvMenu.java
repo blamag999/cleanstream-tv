@@ -4,10 +4,10 @@ import android.app.Activity;
 import android.app.Dialog;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
-
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -19,7 +19,7 @@ final class TvMenu {
     private TvMenu() {}
 
     static Dialog show(Activity activity, int title, CharSequence[] options, int selected,
-                     IntConsumer onSelect) {
+                       IntConsumer onSelect) {
         if (options.length == 0) return null;
         Dialog dialog = new Dialog(activity);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -39,7 +39,7 @@ final class TvMenu {
         heading.setTextSize(22);
         heading.setTextColor(Color.WHITE);
         heading.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
-        heading.setPadding(dp(activity, 12), 0, 0, dp(activity, 12));
+        heading.setPadding(dp(activity, 12), 0, dp(activity, 12), dp(activity, 12));
         panel.addView(heading);
 
         View initial = null;
@@ -50,9 +50,14 @@ final class TvMenu {
             row.setText(options[i]);
             row.setSelected(i == selected);
             row.setFocusableInTouchMode(true);
+            row.setSingleLine(false);
+            row.setMaxLines(2);
+            row.setEllipsize(TextUtils.TruncateAt.END);
+            row.setMinHeight(dp(activity, 46));
+            row.setPadding(dp(activity, 14), dp(activity, 8), dp(activity, 14), dp(activity, 8));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 42));
-            params.topMargin = dp(activity, 3);
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.topMargin = dp(activity, 4);
             panel.addView(row, params);
             row.setOnClickListener(v -> {
                 dialog.dismiss();
@@ -65,10 +70,12 @@ final class TvMenu {
         window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         window.setDimAmount(0.65f);
         dialog.show();
-        int width = Math.min(400, activity.getResources().getConfiguration().screenWidthDp - 48);
-        int height = options.length * 45 + 72;
+        int width = Math.min(460, activity.getResources().getConfiguration().screenWidthDp - 48);
         int maxHeight = activity.getResources().getConfiguration().screenHeightDp - 48;
-        window.setLayout(dp(activity, width), dp(activity, Math.min(height, maxHeight)));
+        int layoutHeight = options.length <= 8
+                ? ViewGroup.LayoutParams.WRAP_CONTENT
+                : dp(activity, Math.min(options.length * 54 + 80, maxHeight));
+        window.setLayout(dp(activity, width), layoutHeight);
         if (initial != null) initial.requestFocus();
         return dialog;
     }

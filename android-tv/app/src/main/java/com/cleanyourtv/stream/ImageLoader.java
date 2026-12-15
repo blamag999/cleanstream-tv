@@ -27,26 +27,45 @@ final class ImageLoader {
     private ImageLoader() {}
 
     static void load(ImageView target, String url) {
-        target.setTag(url);
-        if (url == null || url.isEmpty()) {
-            target.setImageDrawable(null);
+        load(target, url, false);
+    }
+
+    static void load(ImageView target, String url, boolean live) {
+        String key = url == null ? "" : url;
+        target.animate().cancel();
+        target.setTag(key);
+        ImageView.ScaleType targetScale = live ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP;
+        int placeholder = live ? R.drawable.ic_channel_placeholder : R.drawable.ic_poster_placeholder;
+        if (key.isEmpty()) {
+            showPlaceholder(target, placeholder);
             return;
         }
-        Bitmap cached = CACHE.get(url);
+        Bitmap cached = CACHE.get(key);
         if (cached != null) {
+            target.setScaleType(targetScale);
+            target.setAlpha(1f);
             target.setImageBitmap(cached);
             return;
         }
-        target.setImageDrawable(null);
+        showPlaceholder(target, placeholder);
         IO.execute(() -> {
-            Bitmap bmp = decode(url);
-            if (bmp != null) CACHE.put(url, bmp);
+            Bitmap bmp = decode(key);
+            if (bmp != null) CACHE.put(key, bmp);
             MAIN.post(() -> {
-                if (url.equals(target.getTag())) {
-                    target.setImageBitmap(bmp);
-                }
+                if (!key.equals(target.getTag())) return;
+                if (bmp == null) return;
+                target.setScaleType(targetScale);
+                target.setAlpha(0f);
+                target.setImageBitmap(bmp);
+                target.animate().alpha(1f).setDuration(140L).start();
             });
         });
+    }
+
+    private static void showPlaceholder(ImageView target, int placeholder) {
+        target.setAlpha(1f);
+        target.setScaleType(ImageView.ScaleType.CENTER);
+        target.setImageResource(placeholder);
     }
 
     private static Bitmap decode(String urlStr) {

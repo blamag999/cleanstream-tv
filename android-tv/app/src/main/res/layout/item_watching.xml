@@ -3,18 +3,18 @@
     android:id="@+id/card"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="4dp"
+    android:layout_margin="6dp"
     android:orientation="horizontal"
     android:gravity="center_vertical"
     android:background="@drawable/card_bg"
-    android:padding="8dp"
+    android:padding="10dp"
     android:focusable="true"
     android:clickable="true">
 
     <ImageView
         android:id="@+id/poster"
-        android:layout_width="62dp"
-        android:layout_height="92dp"
+        android:layout_width="70dp"
+        android:layout_height="104dp"
         android:scaleType="centerCrop"
         android:background="@drawable/media_surface"
         android:clipToOutline="true"
@@ -33,10 +33,11 @@
             android:id="@+id/title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:maxLines="3"
+            android:maxLines="2"
+            android:lineSpacingExtra="2dp"
             android:ellipsize="end"
             android:textColor="#FFFFFFFF"
-            android:textSize="16sp"
+            android:textSize="17sp"
             android:textStyle="bold" />
 
         <TextView
@@ -46,7 +47,7 @@
             android:layout_marginTop="6dp"
             android:maxLines="2"
             android:ellipsize="end"
-            android:textColor="#FFFFBF60"
-            android:textSize="13sp" />
+            android:textColor="#FFFFC86B"
+            android:textSize="14sp" />
     </LinearLayout>
 </LinearLayout>

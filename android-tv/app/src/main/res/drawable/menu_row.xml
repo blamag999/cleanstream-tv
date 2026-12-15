@@ -1,14 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
         <shape>
             <corners android:radius="13dp" />
-            <solid android:color="#FFF4F5F7" />
+            <solid android:color="#FFFFFFFF" />
+            <stroke android:width="2.5dp" android:color="#FFFFBF60" />
         </shape>
     </item>
     <item android:state_selected="true">
         <shape>
             <corners android:radius="13dp" />
-            <solid android:color="#FF373B43" />
+            <solid android:color="#45FFBF60" />
+            <stroke android:width="1dp" android:color="#99FFBF60" />
         </shape>
     </item>
     <item android:drawable="@android:color/transparent" />

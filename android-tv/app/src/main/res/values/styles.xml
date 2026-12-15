@@ -9,13 +9,14 @@
 
     <style name="PillButton">
         <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">40dp</item>
-        <item name="android:paddingStart">16dp</item>
-        <item name="android:paddingEnd">16dp</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingEnd">18dp</item>
         <item name="android:gravity">center</item>
         <item name="android:background">@drawable/pill_bg</item>
         <item name="android:textColor">@color/pill_text</item>
-        <item name="android:textSize">14sp</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
         <item name="android:singleLine">true</item>
         <item name="android:focusable">true</item>
         <item name="android:clickable">true</item>
@@ -31,5 +32,6 @@
         <item name="android:gravity">start|center_vertical</item>
         <item name="android:background">@drawable/menu_row</item>
         <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">normal</item>
     </style>
 </resources>
