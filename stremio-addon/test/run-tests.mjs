@@ -152,3 +152,35 @@ https://cdn.example.com/live/demo.m3u8
   assert.equal(streamData.streams.length, 1);
   assert.ok(streamData.streams[0].url.startsWith('https://addon.test/proxy/m3u8?'));
 });
+
+test('NguonC source IDs are preserved and primary/fallback catalogs parse', async () => {
+  const config = (await import('../../sources.json', { with: { type: 'json' } })).default;
+  const sources = config.sources.filter((s) => s.id.startsWith('nguonc-'));
+  assert.deepEqual(sources.map((s) => s.id), ['nguonc-phim-le', 'nguonc-phim-bo']);
+  for (const source of sources) {
+    const calls = [];
+    const fetcher = async (url) => {
+      calls.push(url);
+      if (url.includes('phim.nguonc.com')) return new Response('blocked', { status: 403 });
+      return Response.json({ data: { items: [
+        { slug: 'test-movie', name: 'Test Movie', poster_url: 'https://cdn.example.com/poster.jpg' },
+      ] } });
+    };
+    const { fetchJsonCatalog, fetchJsonDetail } = await import('../src/json-source.js');
+    const metas = await fetchJsonCatalog(source, {}, fetcher);
+    assert.equal(metas.length, 1);
+    assert.ok(metas[0].id.includes('test-movie'));
+    assert.ok(calls.some((url) => url.includes('nguonc.com/api/films/')));
+    const detail = await fetchJsonDetail(source, 'test-movie', async (url) =>
+      url.includes('phim.nguonc.com')
+        ? new Response('blocked', { status: 403 })
+        : Response.json({ movie: { name: 'Test Movie', episodes: [
+          { server_name: 'Main', items: [{ name: 'Full', embed: 'https://player.example.com/embed' }] },
+        ] } })
+    );
+    const { extractJsonMetaAndStreams } = await import('../src/json-source.js');
+    const parsed = extractJsonMetaAndStreams(source, 'test-movie', detail, 'https://addon.test', config.defaultAdFilter);
+    assert.equal(parsed.streams.length, 1);
+    assert.equal(parsed.streams[0].externalUrl, 'https://player.example.com/embed');
+  }
+});
