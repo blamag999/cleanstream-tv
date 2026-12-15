@@ -156,7 +156,7 @@ https://cdn.example.com/live/demo.m3u8
 test('NguonC source IDs are preserved and primary/fallback catalogs parse', async () => {
   const config = (await import('../../sources.json', { with: { type: 'json' } })).default;
   const sources = config.sources.filter((s) => s.id.startsWith('nguonc-'));
-  assert.deepEqual(sources.map((s) => s.id), ['nguonc-phim-le', 'nguonc-phim-bo']);
+  assert.deepEqual(sources.map((s) => s.id), ['nguonc-phim-le', 'nguonc-phim-bo', 'nguonc-hoat-hinh', 'nguonc-tv-shows']);
   for (const source of sources) {
     const calls = [];
     const fetcher = async (url) => {
