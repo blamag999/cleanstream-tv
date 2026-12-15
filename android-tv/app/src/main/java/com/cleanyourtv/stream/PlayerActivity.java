@@ -116,6 +116,7 @@ public final class PlayerActivity extends Activity {
                 .putExtra("type", source.type)
                 .putExtra("baseUrl", source.baseUrl)
                 .putExtra("detailUrl", source.detailUrl)
+                .putExtra("detailFallbackUrl", source.detailFallbackUrl)
                 .putExtra("fields", source.fields.toString())
                 .putExtra("defaultSkipRanges", SkipRanges.formatText(source.defaultSkipRanges))
                 .putExtra("mediaId", item.id)
@@ -133,6 +134,7 @@ public final class PlayerActivity extends Activity {
             source = new SourceConfig.Source(intent.getStringExtra("sourceId"),
                     intent.getStringExtra("sourceName"), intent.getStringExtra("type"), "",
                     intent.getStringExtra("baseUrl"), "", "", intent.getStringExtra("detailUrl"),
+                    "", "", intent.getStringExtra("detailFallbackUrl"),
                     new JSONObject(intent.getStringExtra("fields")),
                     SkipRanges.parseText(intent.getStringExtra("defaultSkipRanges")),
                     intent.getStringExtra("providerId"), intent.getStringExtra("providerName"),

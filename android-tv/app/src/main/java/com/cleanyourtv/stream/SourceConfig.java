@@ -63,9 +63,9 @@ public final class SourceConfig {
             this.catalogUrl = catalogUrl;
             this.searchUrl = searchUrl;
             this.detailUrl = detailUrl;
-            this.catalogFallbackUrl = catalogFallbackUrl;
-            this.searchFallbackUrl = searchFallbackUrl;
-            this.detailFallbackUrl = detailFallbackUrl;
+            this.catalogFallbackUrl = catalogFallbackUrl == null ? "" : catalogFallbackUrl;
+            this.searchFallbackUrl = searchFallbackUrl == null ? "" : searchFallbackUrl;
+            this.detailFallbackUrl = detailFallbackUrl == null ? "" : detailFallbackUrl;
             this.fields = fields != null ? fields : new JSONObject();
             this.defaultSkipRanges = defaultSkipRanges;
             this.providerId = providerId;
