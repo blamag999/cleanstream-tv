@@ -240,21 +240,28 @@ public final class SourceConfig {
     }
 
     public static DetailResult fetchDetail(Source source, MediaItem item) throws IOException {
-        List<StreamLink> links = new ArrayList<>();
         if ("m3u".equals(source.type) || source.detailUrl.isEmpty()) {
+            List<StreamLink> directLinks = new ArrayList<>();
             if (item.directStreamUrl != null && !item.directStreamUrl.isEmpty()) {
-                links.add(new StreamLink(item.title, item.directStreamUrl));
+                directLinks.add(new StreamLink(item.title, item.directStreamUrl));
             }
-            return new DetailResult(item.title, item.poster, item.summary, links, source.series);
+            return new DetailResult(item.title, item.poster, item.summary, directLinks, source.series);
         }
-        String url = source.detailUrl.replace("{id}", item.id);
-        String body;
-        try {
-            body = httpGet(url);
-        } catch (IOException e) {
-            if (source.detailFallbackUrl.isEmpty()) throw e;
-            body = httpGet(source.detailFallbackUrl.replace("{id}", item.id));
-        }
+
+        String primaryUrl = source.detailUrl.replace("{id}", item.id);
+        boolean hasFallback = !source.detailFallbackUrl.isEmpty();
+        String fallbackUrl = hasFallback ? source.detailFallbackUrl.replace("{id}", item.id) : "";
+        return VodDetailFallbackPolicy.resolve(
+                hasFallback,
+                () -> parseDetailResponse(source, item, httpGet(primaryUrl)),
+                hasFallback ? () -> parseDetailResponse(source, item, httpGet(fallbackUrl)) : null,
+                result -> result.links
+        );
+    }
+
+    /** Parses one provider response. Fallback is deliberately confined to the same provider and item ID. */
+    private static DetailResult parseDetailResponse(Source source, MediaItem item, String body) {
+        List<StreamLink> links = new ArrayList<>();
         try {
             JSONObject json = new JSONObject(body);
             JSONObject f = source.fields;
@@ -279,29 +286,31 @@ public final class SourceConfig {
                     Object grouped = getByPath(entry, f.optString("episodeItems", "server_data"));
                     JSONArray serverData = grouped instanceof JSONArray ? (JSONArray) grouped : null;
                     if (serverData != null) {
-                        String srv = entry.optString("server_name", source.name);
+                        String server = entry.optString("server_name", source.name);
                         for (int j = 0; j < serverData.length(); j++) {
-                            JSONObject ep = serverData.optJSONObject(j);
-                            if (ep == null) continue;
-                            addEpisode(links, ep, stringAt(ep, epTitleKey, "Tập " + (j + 1)), srv,
-                                    streamKey, f.optString("embedUrl"));
+                            JSONObject episode = serverData.optJSONObject(j);
+                            if (episode == null) continue;
+                            addEpisode(links, episode, stringAt(episode, epTitleKey, "Tập " + (j + 1)),
+                                    server, streamKey, f.optString("embedUrl"));
                         }
                     } else {
-                        addEpisode(links, entry, stringAt(entry, epTitleKey, "Tập " + (i + 1)), "",
-                                streamKey, f.optString("embedUrl"));
+                        addEpisode(links, entry, stringAt(entry, epTitleKey, "Tập " + (i + 1)),
+                                "", streamKey, f.optString("embedUrl"));
                     }
                 }
             } else {
                 String direct = stringAt(root, streamKey, item.directStreamUrl);
                 if (!direct.isEmpty()) links.add(new StreamLink(title, direct));
             }
+
             String mediaType = root.optString("type");
             JSONObject tmdb = root.optJSONObject("tmdb");
             boolean episodic = source.series || "series".equals(mediaType) || "tvshows".equals(mediaType)
                     || (tmdb != null && "tv".equals(tmdb.optString("type")))
                     || root.optInt("episode_total") > 1 || root.optInt("total_episodes") > 1;
             return new DetailResult(title, poster, summary, links, episodic);
-        } catch (Exception e) {
+        } catch (Exception ignored) {
+            // A malformed or structurally incompatible response is treated as an unusable endpoint.
             return new DetailResult(item.title, item.poster, item.summary, links, source.series);
         }
     }

@@ -874,7 +874,7 @@ public final class MainActivity extends Activity {
     private List<SourceConfig.Source> visibleSidebarSources() {
         List<SourceConfig.Source> visible = new ArrayList<>();
         for (SourceConfig.Source source : sources) {
-            if (!"json_api".equals(source.type) || !hiddenMovieSources.contains(source.id)) visible.add(source);
+            if ("json_api".equals(source.type) && !hiddenMovieSources.contains(source.id)) visible.add(source);
         }
         return visible;
     }

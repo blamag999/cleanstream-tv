@@ -50,6 +50,10 @@ public final class PlayerActivity extends Activity {
     private SourceConfig.MediaItem item;
     private SourceConfig.StreamLink currentLink;
     private final List<List<SourceConfig.StreamLink>> episodes = new ArrayList<>();
+    private final VodFailoverPolicy<SourceConfig.StreamLink> failoverPolicy =
+            new VodFailoverPolicy<>(link -> link.url, link -> link.embedded);
+    private final StartupWatchdogPolicy startupWatchdogPolicy = new StartupWatchdogPolicy();
+    private Runnable startupWatchdogTask;
     private int episodeIndex;
     private boolean episodic;
     private boolean resolving;
@@ -261,9 +265,12 @@ public final class PlayerActivity extends Activity {
         }
         if (restoredEpisode != null) {
             for (int i = 0; i < episodes.size(); i++) {
-                if (episodes.get(i).get(0).episodeKey.equals(restoredEpisode)) {
+                List<SourceConfig.StreamLink> group = episodes.get(i);
+                if (group.isEmpty()) continue;
+                if (group.get(0).episodeKey.equals(restoredEpisode)) {
                     episodeIndex = i;
-                    for (SourceConfig.StreamLink link : episodes.get(i)) {
+                    failoverPolicy.reset();
+                    for (SourceConfig.StreamLink link : group) {
                         if (link.server.equals(restoredServer)) {
                             startLink(link, savedPosition, playWhenReady);
                             return;
@@ -294,9 +301,15 @@ public final class PlayerActivity extends Activity {
     }
 
     private void openEpisode(int index) {
+        if (index < 0 || index >= episodes.size() || episodes.get(index).isEmpty()) {
+            showPlaybackError();
+            return;
+        }
         saveProgress();
+        cancelStartupWatchdog();
         clearNextEpisode();
         episodeIndex = index;
+        failoverPolicy.reset();
         SourceConfig.StreamLink link = preferredLink(episodes.get(index));
         startLink(link, resumePosition(link), true);
     }
@@ -314,12 +327,20 @@ public final class PlayerActivity extends Activity {
     }
 
     private void startLink(SourceConfig.StreamLink link, long position, boolean autoplay) {
+        cancelStartupWatchdog();
+        if (link == null || VodFailoverPolicy.normalizeUrl(link.url).isEmpty()) {
+            if (!tryNextStreamAfterFailure("Nguồn phát không hợp lệ, đang thử máy chủ tiếp theo…")) {
+                showPlaybackError();
+            }
+            return;
+        }
         if (link.embedded) {
             startActivity(new Intent(this, EmbedActivity.class).setData(android.net.Uri.parse(link.url)));
             finish();
             return;
         }
         currentLink = link;
+        failoverPolicy.markAttempted(link);
         savedPosition = position;
         completed = false;
         playbackReady = false;
@@ -334,11 +355,31 @@ public final class PlayerActivity extends Activity {
             playerView.setPlayer(player);
             player.addListener(new Player.Listener() {
                 @Override public void onPlaybackStateChanged(int state) {
-                    if (state == Player.STATE_READY) playbackReady = true;
-                    if (state == Player.STATE_ENDED) finishPlayback();
+                    if (state == Player.STATE_READY) {
+                        playbackReady = true;
+                        cancelStartupWatchdog();
+                    } else if (state == Player.STATE_BUFFERING) {
+                        scheduleStartupWatchdog();
+                    } else if (state == Player.STATE_IDLE) {
+                        cancelStartupWatchdog();
+                    } else if (state == Player.STATE_ENDED) {
+                        cancelStartupWatchdog();
+                        if (StartupWatchdogPolicy.canCompleteEpisode(trackHistory, playbackReady, hasFixedDuration())) {
+                            finishPlayback();
+                        } else if (!playbackReady && trackHistory) {
+                            if (!tryNextStreamAfterFailure("Nguồn phát không khả dụng, đang thử máy chủ tiếp theo…")) {
+                                showPlaybackError();
+                            }
+                        }
+                    }
                     updatePauseIndicator();
                 }
                 @Override public void onPlayWhenReadyChanged(boolean ready, int reason) {
+                    if (!ready) {
+                        cancelStartupWatchdog();
+                    } else {
+                        scheduleStartupWatchdog();
+                    }
                     updatePauseIndicator();
                 }
                 @Override public void onPositionDiscontinuity(Player.PositionInfo oldPosition,
@@ -352,7 +393,10 @@ public final class PlayerActivity extends Activity {
                     }
                 }
                 @Override public void onPlayerError(PlaybackException error) {
-                    showPlaybackError();
+                    cancelStartupWatchdog();
+                    if (!tryNextStreamAfterFailure("Nguồn phát lỗi, đang thử máy chủ tiếp theo…")) {
+                        showPlaybackError();
+                    }
                 }
             });
             handler.removeCallbacks(skipWatcher);
@@ -361,7 +405,56 @@ public final class PlayerActivity extends Activity {
         player.setMediaItem(MediaItem.fromUri(link.url), position);
         player.prepare();
         player.setPlayWhenReady(autoplay);
+        if (autoplay) scheduleStartupWatchdog();
         updatePauseIndicator();
+    }
+
+    private void scheduleStartupWatchdog() {
+        boolean intendingToPlay = player != null && player.getPlayWhenReady();
+        if (!StartupWatchdogPolicy.shouldArm(started, currentLink != null, playbackReady, completed, intendingToPlay)) {
+            cancelStartupWatchdog();
+            return;
+        }
+        if (startupWatchdogPolicy.isActive()) return;
+        final int token = startupWatchdogPolicy.arm();
+        if (startupWatchdogTask != null) handler.removeCallbacks(startupWatchdogTask);
+        startupWatchdogTask = () -> {
+            boolean stillIntending = player != null && player.getPlayWhenReady();
+            if (!startupWatchdogPolicy.consumeTimeout(token, started, currentLink != null,
+                    playbackReady, completed, stillIntending)) {
+                return;
+            }
+            if (!tryNextStreamAfterFailure("Nguồn phát phản hồi quá lâu, đang thử máy chủ tiếp theo…")) {
+                if (player != null) player.stop();
+                showPlaybackError();
+            }
+        };
+        handler.postDelayed(startupWatchdogTask, StartupWatchdogPolicy.DEFAULT_TIMEOUT_MS);
+    }
+
+    private void cancelStartupWatchdog() {
+        startupWatchdogPolicy.cancel();
+        if (startupWatchdogTask != null) {
+            handler.removeCallbacks(startupWatchdogTask);
+            startupWatchdogTask = null;
+        }
+    }
+
+    /** Try each remaining direct server once for the current episode; never auto-open embeds. */
+    private boolean tryNextStreamAfterFailure(String bannerMessage) {
+        if (episodeIndex < 0 || episodeIndex >= episodes.size()) return false;
+        List<SourceConfig.StreamLink> available = episodes.get(episodeIndex);
+        VodFailoverPolicy.Decision<SourceConfig.StreamLink> decision =
+                failoverPolicy.failAndSelectNext(available, currentLink);
+        if (!decision.hasCandidate()) return false;
+        long position = savedPosition;
+        if (player != null && playbackReady && player.isCurrentMediaItemSeekable()) {
+            position = Math.max(position, player.getCurrentPosition());
+        }
+        saveProgress();
+        showBanner(bannerMessage, 3_000L);
+        startLink(decision.candidate, position, true);
+        return true;
     }
 
     private boolean hasFixedDuration() {
@@ -370,9 +463,13 @@ public final class PlayerActivity extends Activity {
     }
 
     private void finishPlayback() {
-        if (completed || currentLink == null) return;
+        if (completed || currentLink == null
+                || !StartupWatchdogPolicy.canCompleteEpisode(trackHistory, playbackReady, hasFixedDuration())) {
+            return;
+        }
         completed = true;
         savedPosition = 0L;
+        cancelStartupWatchdog();
         player.pause();
         clearEpisodeProgress();
         updatePauseIndicator();
@@ -416,7 +513,7 @@ public final class PlayerActivity extends Activity {
             state.putString("episode", currentLink.episodeKey);
             state.putString("server", currentLink.server);
         }
-        state.putLong("position", player == null || completed ? savedPosition : player.getCurrentPosition());
+        state.putLong("position", player == null || completed || !playbackReady ? savedPosition : player.getCurrentPosition());
         state.putBoolean("playWhenReady", player == null ? playWhenReady : player.getPlayWhenReady());
     }
 
@@ -621,6 +718,7 @@ public final class PlayerActivity extends Activity {
     }
 
     private void showServers() {
+        if (episodeIndex < 0 || episodeIndex >= episodes.size()) return;
         List<SourceConfig.StreamLink> available = episodes.get(episodeIndex);
         CharSequence[] labels = new CharSequence[available.size()];
         for (int i = 0; i < labels.length; i++) {
@@ -630,9 +728,11 @@ public final class PlayerActivity extends Activity {
         openMenu(R.string.choose_stream, labels, available.indexOf(currentLink), choice -> {
             SourceConfig.StreamLink link = available.get(choice);
             if (link == currentLink) return;
-            long position = player == null ? 0L : player.getCurrentPosition();
+            long position = player != null && playbackReady ? player.getCurrentPosition() : savedPosition;
             boolean autoplay = player == null || player.getPlayWhenReady();
             saveProgress();
+            cancelStartupWatchdog();
+            failoverPolicy.reset();
             legacyPrefs().edit().putString(serverPreference(), link.server).apply();
             startLink(link, position, autoplay);
         }, null);
@@ -707,15 +807,21 @@ public final class PlayerActivity extends Activity {
 
     private void showPlaybackError() {
         if (playerDialog != null || isFinishing()) return;
+        cancelStartupWatchdog();
         playerStatus.setVisibility(View.GONE);
-        boolean alternatives = currentLink != null && episodes.get(episodeIndex).size() > 1;
+        boolean alternatives = currentLink != null && episodeIndex >= 0 && episodeIndex < episodes.size()
+                && episodes.get(episodeIndex).size() > 1;
         boolean episodeChoice = episodes.size() > 1;
         List<CharSequence> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
         labels.add(getString(R.string.retry_load));
         actions.add(() -> {
             if (currentLink == null) resolve();
-            else startLink(currentLink, player.getCurrentPosition(), true);
+            else {
+                failoverPolicy.unmarkAttempted(currentLink);
+                long position = player != null && playbackReady ? player.getCurrentPosition() : savedPosition;
+                startLink(currentLink, position, true);
+            }
         });
         if (alternatives) {
             labels.add(getString(R.string.choose_stream));
@@ -756,11 +862,12 @@ public final class PlayerActivity extends Activity {
     protected void onStop() {
         super.onStop();
         started = false;
+        cancelStartupWatchdog();
         clearNextEpisode();
         handler.removeCallbacksAndMessages(null);
         if (player != null) {
             saveWhenLeaving();
-            savedPosition = completed ? 0L : player.getCurrentPosition();
+            savedPosition = completed ? 0L : (playbackReady ? player.getCurrentPosition() : savedPosition);
             playWhenReady = player.getPlayWhenReady();
             playerView.setPlayer(null);
             player.release();

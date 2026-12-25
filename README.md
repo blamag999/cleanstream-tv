@@ -2,6 +2,10 @@
 
 Ứng dụng Android TV và addon Stremio. Cấu hình nội dung nằm trong [sources.json](sources.json).
 
+## Kiến trúc Live TV + VOD
+
+Thiết kế tách khu vực Live TV/VOD, mô hình nguồn IPTV cá nhân, failover và tiêu chí kiểm thử: [docs/live-tv-vod-architecture.md](docs/live-tv-vod-architecture.md).
+
 ## Kiểm thử local
 
 - Android TV trong `android-tv/` chạy `./gradlew :app:testReleaseUnitTest`.
