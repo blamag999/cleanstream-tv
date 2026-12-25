@@ -42,9 +42,6 @@ public final class LivePlayerActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final StartupWatchdogPolicy startupWatchdogPolicy = new StartupWatchdogPolicy();
     private Runnable startupWatchdogTask;
-    private final Runnable hideBannerTask = () -> {
-        if (overlay != null) overlay.setVisibility(View.GONE);
-    };
 
     private ExoPlayer player;
     private PlayerView playerView;
@@ -52,6 +49,9 @@ public final class LivePlayerActivity extends Activity {
     private int channelIndex;
     private int candidateIndex;
     private TextView overlay;
+    private final Runnable hideBannerTask = () -> {
+        if (overlay != null) overlay.setVisibility(View.GONE);
+    };
     private LinearLayout channelDrawer;
     private RecyclerView channelDrawerList;
     private DrawerAdapter drawerAdapter;
