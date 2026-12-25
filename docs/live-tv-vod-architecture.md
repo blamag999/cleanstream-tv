@@ -184,7 +184,7 @@ Requirements:
 2. Add normalized Live TV model, M3U/JSON adapters, local private import, and unit tests.
 3. Add home section selector and dedicated Live TV browsing UI.
 4. Add dedicated Live TV player, channel overlay, and failover.
-5. Improve VOD catalog/detail/playback fallback and source health.
+5. Improve VOD catalog/detail/playback fallback and source health, starting with provider-local endpoint redundancy.
 6. Run local Android unit tests and build; inspect APK and test on Android TV.
 7. Only publish a release when explicitly requested. Do not trigger GitHub Actions or release automatically.
 
