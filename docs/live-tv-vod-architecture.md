@@ -1,6 +1,6 @@
 # QuayPhim Live TV + VOD Architecture
 
-Status: implementation in progress — normalized model and initial parsers added; Android UI/player integration pending  
+Status: implementation in progress — initial model, parsers, home selector, local import, and dedicated Live TV player added; build/device verification pending  
 Branch: `feature/live-tv-vod`  
 Baseline reviewed: `main` at `b78d6c0e3ad7069ed775ae6e8250fabd38e146b7`  
 Reference: `docs/nettvgo-apk-analysis.md` and the user-provided `vn.nettv.go.apk`.
@@ -31,7 +31,7 @@ The existing VOD experience and its data must remain intact while Live TV is int
 - NetTVgo JSON import intentionally imports only direct HTTP(S) candidates. Dynamic resolvers and entries containing DRM/license/token/authorization material remain unsupported.
 - The initial parser/model unit tests are committed. **No Gradle build or tests have been run yet**, so compilation and Android TV device behavior remain unverified.
 
-## Implementation progress
+### Parser foundation
 
 - Added `LiveChannel` as a separate normalized channel model; it does not reuse the VOD `MediaItem`.
 - Added `LiveTvParser` for M3U metadata and the NetTVgo-style `channels` JSON structure.
