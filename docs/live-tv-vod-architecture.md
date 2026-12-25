@@ -227,6 +227,9 @@ Requirements:
   - `MainActivity.visibleSidebarSources()` now filters strictly to `json_api` sources so `public-m3u-example` (`type: "m3u"`) is not mixed into the VOD sidebar or VOD global search.
   - `LiveTvActivity.pickPlaylist()` adds `application/json` to `EXTRA_MIME_TYPES`.
   - `LiveTvParser.parseNetTvJson()` handles array-typed `group` fields, accepts direct `provider` entries, and blocks `keys`, `clearkey`, `widevine`, `cookie`, `headers`, `httpConfig`, and `shaka.html`/`keys=`/`token=` URLs.
+- **Live TV RecyclerView UI & Startup Watchdog:**
+  - `LiveTvActivity` upgraded from `ScrollView` + dynamic `Button` list to a two-column TV layout backed by `RecyclerView` (`GroupAdapter` sidebar with All/Favorites/Groups + numbered `ChannelAdapter` with favorite toggles) for smooth D-pad scrolling across large playlists.
+  - `LivePlayerActivity` now uses `StartupWatchdogPolicy` (`DEFAULT_TIMEOUT_MS = 15_000L`) to advance candidates when a channel stalls buffering or ends before `STATE_READY`, and adds an in-playback left-side `RecyclerView` channel overlay drawer (opened with OK/Enter/Left/Menu, closed with Back/Right) while keeping Up/Down channel zapping.
 - **VOD endpoint verification (`sources.json`):**
   - Verified live HTTP 200 JSON responses for KKPhim (`phimapi.com`), NguonC primary (`phim.nguonc.com`) + mirror (`nguonc.com` with same slug), and Phim4K (`vsmov.com`). No unverified mirrors were added.
 - **Build & test status (local environment: Windows 11, OpenJDK 17.0.20.1, Gradle 8.9, Android SDK NOT installed):**
