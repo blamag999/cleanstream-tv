@@ -118,6 +118,12 @@ public final class LivePlayerActivity extends Activity {
 
     @Override protected void onStop() {
         super.onStop();
-        if (player != null) { released = true; player.release(); player = null; }
+        if (player != null) player.pause();
+    }
+
+    @Override protected void onDestroy() {
+        released = true;
+        if (player != null) { player.release(); player = null; }
+        super.onDestroy();
     }
 }
