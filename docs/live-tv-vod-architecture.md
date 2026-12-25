@@ -29,6 +29,11 @@ The next slice is local Live TV state: persist favorites, recent-channel order, 
 
 ## Implementation progress
 
+- Hardened VOD detail retrieval: if the primary provider endpoint returns an HTTP error, malformed response, or a structurally valid response with no playable links, the configured mirror endpoint is tried with the same provider item ID.
+- The detail fallback is provider-local only. It does not search another provider or substitute a title based on fuzzy matching. If both endpoints fail to produce links, primary metadata is retained when available.
+- Catalog and search already had provider-local endpoint fallback for HTTP failures and empty/unparseable results; this change brings detail retrieval closer to the same behavior.
+
+
 - Added device-local Live TV state keyed only by stable channel IDs: favorites, a bounded recent-channel list, and the last watched channel. No playlist URLs or HTTP headers are copied into preferences.
 - Added favorite toggles and a favorites-only view to the channel browser. The player updates recent/last-channel state when a channel is selected; the browser can reopen the last channel after returning from playback.
 - State restoration is ID-based, so playlist reordering does not silently point to a different channel. If the last channel is absent from the current playlist, the action reports that no recent channel is available.
