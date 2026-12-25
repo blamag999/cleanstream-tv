@@ -25,6 +25,14 @@ The existing VOD experience and its data must remain intact while Live TV is int
 
 ## Implementation progress
 
+- Added a Home selector that separates the existing VOD activity from the new Live TV area; the launcher now opens this selector.
+- Added a local-first Live TV browser. Users can import an M3U playlist or a NetTVgo-style JSON export through Android's document picker. The imported source is stored in app-private internal storage, not in the repository or shared remote configuration.
+- Added a dedicated Media3/ExoPlayer Live TV activity with channel up/down navigation and ordered candidate retry after player errors. It does not write to VOD watch history.
+- NetTVgo JSON import intentionally imports only direct HTTP(S) candidates. Dynamic resolvers and entries containing DRM/license/token/authorization material remain unsupported.
+- The initial parser/model unit tests are committed. **No Gradle build or tests have been run yet**, so compilation and Android TV device behavior remain unverified.
+
+## Implementation progress
+
 - Added `LiveChannel` as a separate normalized channel model; it does not reuse the VOD `MediaItem`.
 - Added `LiveTvParser` for M3U metadata and the NetTVgo-style `channels` JSON structure.
 - M3U parsing captures `tvg-id`, `tvg-logo`, `group-title`, User-Agent, and Referer metadata.
