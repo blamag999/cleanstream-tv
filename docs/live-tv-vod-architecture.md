@@ -29,6 +29,12 @@ The next slice is local Live TV state: persist favorites, recent-channel order, 
 
 ## Implementation progress
 
+- Added device-local Live TV state keyed only by stable channel IDs: favorites, a bounded recent-channel list, and the last watched channel. No playlist URLs or HTTP headers are copied into preferences.
+- Added favorite toggles and a favorites-only view to the channel browser. The player updates recent/last-channel state when a channel is selected; the browser can reopen the last channel after returning from playback.
+- State restoration is ID-based, so playlist reordering does not silently point to a different channel. If the last channel is absent from the current playlist, the action reports that no recent channel is available.
+- The recent list is persisted for a future dedicated recent-channels view; the current UI exposes the last-channel shortcut only.
+
+
 - Added a Home selector that separates the existing VOD activity from the new Live TV area; the launcher now opens this selector.
 - Added a local-first Live TV browser. Users can import an M3U playlist or a NetTVgo-style JSON export through Android's document picker. The imported source is stored in app-private internal storage, not in the repository or shared remote configuration.
 - Added a dedicated Media3/ExoPlayer Live TV activity with channel up/down navigation and ordered candidate retry after player errors. It does not write to VOD watch history.
