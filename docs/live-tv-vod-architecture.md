@@ -200,3 +200,10 @@ Requirements:
 - No forced replacement of the existing VOD player.
 - No automatic GitHub Actions, OTA publication, or stable release as part of implementation.
 - No coupling between Android TV Live TV and the Stremio addon unless a separate requirement is approved.
+
+### Next playback reliability slice
+
+- VOD playback should automatically advance to the next untried direct stream candidate for the same episode after a Media3 playback error.
+- Each candidate is attempted at most once per episode selection. Embedded/WebView links remain manual choices and are never auto-opened during failover.
+- A new episode selection starts a fresh attempt cycle. Manual stream selection remains available after automatic candidates are exhausted.
+- This is an error-triggered fallback only; startup/no-data watchdogs and real-device validation remain pending.
