@@ -1,0 +1,170 @@
+# QuayPhim Live TV + VOD Architecture
+
+Status: approved scope / implementation pending  
+Branch: `feature/live-tv-vod`  
+Baseline reviewed: `main` at `b78d6c0e3ad7069ed775ae6e8250fabd38e146b7`  
+Reference: `docs/nettvgo-apk-analysis.md` and the user-provided `vn.nettv.go.apk`.
+
+## 1. Product goal
+
+Split QuayPhim Android TV into two clearly separated destinations:
+
+- **Live TV**: linear television channels, channel groups, EPG, favorites, recent channels, and channel playback.
+- **VOD**: movies and series catalogs, search, details, episode selection, watch history, resume, and VOD playback.
+
+The existing VOD experience and its data must remain intact while Live TV is introduced. The Stremio addon remains a separate surface and must not be coupled to Android TV navigation changes.
+
+## 2. Baseline findings
+
+- Android TV currently launches directly into `MainActivity`, which owns source loading, sidebar categories, search, catalog cards, and settings.
+- `SourceConfig` already loads remote/bundled `sources.json`, parses `json_api` catalogs, and parses M3U into items. The current M3U path is represented in the same catalog model and is not a complete Live TV experience.
+- `PlayerActivity` is VOD-oriented: it resolves details/episodes, supports embedded links, skip ranges, resume position, and watch history. It should not be overloaded with channel-zapping behavior.
+- Media3 ExoPlayer HLS support is already included. A dedicated Live TV player can reuse the dependency without inheriting VOD episode semantics.
+- Current VOD providers in `sources.json`: KKPhim, NguonC, and Phim4K. Some source-level fallback URLs already exist, but cross-provider catalog fallback and reliable playback failover need explicit behavior.
+- NetTVgo reference provides useful patterns: remote source configuration with ETag/cache, JSON and M3U ingestion, channel groups, channel overlay while watching, last-channel persistence, multiple candidate URLs, startup watchdog, short-stream detection, and player failover.
+
+## 3. Application navigation
+
+Introduce a small home/section selector before the current catalog screen:
+
+- `Live TV` opens the Live TV area.
+- `VOD` opens the existing `MainActivity` catalog.
+
+Preserve the existing VOD layout and navigation as much as possible. The home screen must be D-pad/remote friendly, restore the last selected section, and avoid a full redesign of the VOD catalog.
+
+Suggested component boundaries:
+
+- `HomeActivity`: section selection and last-section restoration.
+- `MainActivity`: remain the VOD catalog entry point.
+- `LiveTvActivity`: channel groups, channel list, search, favorites, and recent channels.
+- `LivePlayerActivity`: continuous channel playback, channel zapping, overlay, and stream failover.
+
+## 4. Live TV data model and ingestion
+
+Normalize all supported input formats into a common channel model:
+
+- stable channel ID
+- display title
+- group/category
+- logo/thumbnail
+- EPG/tvg ID
+- ordered list of playback candidates
+- optional HTTP headers only when supplied by a legitimate provider
+- source ID and source label
+- enabled/hidden state
+
+Initial ingestion formats:
+
+1. M3U/M3U8 playlists: reuse and extract the existing M3U attribute/header parser where practical.
+2. NetTVgo-style channel JSON: add a dedicated adapter that maps channel metadata and candidate URL records into the normalized model.
+3. VTV override playlist: treat as a normal priority/override source keyed by normalized `tvg-id`; do not hardcode VTV-specific behavior into the generic parser.
+
+Do not expose Live TV entries as VOD catalog items. Do not mix Live TV groups into the VOD sidebar.
+
+### Personal IPTV data handling
+
+The user states that their NetTVgo use permits personal viewing. Support a personal, local import path for the supplied APK's channel assets and/or an exported playlist, subject to these constraints:
+
+- Only import direct, non-DRM playback candidates that the user is authorized to use in QuayPhim.
+- Do not extract, copy, store, or implement DRM keys, license tokens, protected playback credentials, or DRM-bypass behavior.
+- Do not commit personal stream URLs, authorization headers, tokens, or account-specific playlist URLs to this public repository.
+- Keep private playlist data in an ignored local file or import it on-device through a file/URL picker. Ship only non-sensitive schema, parser code, and channel metadata that is safe to publish.
+- If a channel has only protected/unsupported candidates, retain it only as optional metadata if useful, but mark it unavailable until the user supplies a supported authorized source.
+
+NetTVgo APK assets observed: `channels.json` (246 channel records), `channels.m3u` (526 EXTINF records), and `vtv.m3u` (80 EXTINF records). Its JSON uses channel fields such as `id`, `title`, `tvgId`, `urls`, `thumbnail`, and `group`. Candidate provider types include `direct`, `webview`, `json`, `flow`, and `parser`; not all are suitable for direct integration. The presence of a candidate in the APK is not by itself proof that it can legally or technically be replayed by another app.
+
+## 5. Live TV user experience
+
+- Home/section selector separates Live TV and VOD.
+- Live TV screen uses a channel/group navigation layout suitable for TV remotes.
+- Channel rows show logo, title, and a compact availability/loading state.
+- D-pad up/down changes channel while watching; OK opens a channel list overlay without leaving playback.
+- Left/right or a dedicated control opens group selection and channel details without trapping focus.
+- Favorites and recent channels persist locally.
+- Restore the last watched channel on re-entry, with a safe fallback if it is unavailable.
+- EPG is a separate optional layer. Initially show current/next program only when a valid EPG source exists; do not fabricate schedule data.
+
+## 6. Live playback reliability
+
+Use a dedicated Live TV playback state machine:
+
+1. Attempt candidates in configured priority order.
+2. Apply provider-supplied headers only when required and authorized.
+3. Detect connection/startup timeout and player errors.
+4. Move to the next candidate after a bounded timeout/error.
+5. Detect streams that terminate immediately or return no playable media.
+6. Avoid infinite retry loops; show a clear channel-unavailable state after all candidates fail.
+7. Allow manual retry and manual source selection for diagnostics.
+8. Preserve channel identity while switching candidate URLs.
+
+Do not reuse VOD resume/episode-completion logic for Live TV.
+
+## 7. VOD source redundancy
+
+Keep existing providers and catalog behavior. Improve redundancy in separate layers:
+
+### Catalog layer
+- Keep provider-specific endpoint fallback (primary host -> configured fallback host).
+- Add optional provider groups/aliases for cross-provider fallback only when a stable matching key exists.
+- Deduplicate by normalized title, year, and episode/season metadata; do not merge records solely because titles are similar.
+- Keep source attribution visible in diagnostics.
+- Avoid serially querying every provider for every page; use bounded parallel requests and short timeouts.
+
+### Detail and playback layer
+- If a detail endpoint fails, try that provider's configured detail fallback.
+- If a stream candidate fails, try other candidates for the same episode before declaring playback failure.
+- Preserve the user's selected server preference, but temporarily fall through to another server when the selected one fails.
+- Never silently substitute a different film/episode based only on fuzzy title matching.
+
+### Health and caching
+- Track source health locally with last-success/last-failure timestamps and bounded backoff.
+- Cache catalog responses with a freshness policy; stale cache may be shown with a stale indicator if all providers are offline.
+- Keep logs concise and redact URL query strings, credentials, and authorization headers.
+
+## 8. Remote source configuration
+
+Continue using remote `sources.json` for public, non-sensitive configuration. Add a separate Live TV configuration section/schema instead of treating `catalogType: tv` as a movie provider.
+
+Requirements:
+- ETag / conditional requests where supported.
+- Atomic cache writes and bundled safe defaults.
+- Last-known-good config fallback when remote config is unavailable.
+- Schema versioning and validation; reject malformed updates without replacing the last-known-good config.
+- Private user playlist imports must remain local and must not be uploaded to GitHub or telemetry.
+
+## 9. Testing and acceptance criteria
+
+### Unit tests
+- M3U parsing: group-title, tvg-id, tvg-logo, User-Agent/Referer, malformed rows, duplicate channels.
+- NetTVgo JSON mapping: channel identity, groups, logos, candidate ordering, hidden state, invalid/missing fields.
+- VTV override matching by normalized tvg-id.
+- Candidate failover state machine: success, timeout, immediate end, all-candidates-failed, retry cap.
+- VOD source fallback and deduplication must not cross-match unrelated films.
+- Config schema version, malformed remote config, ETag/cache fallback.
+
+### Device acceptance
+- Android TV home shows exactly two primary destinations: Live TV and VOD.
+- VOD browsing, search, details, episode selection, resume, skip ranges, and watch history continue to work.
+- Live TV channel list and overlay are navigable with D-pad/OK/Back.
+- Channel up/down switching works without returning to the home/catalog screen.
+- Live TV failover does not trigger VOD history or episode completion.
+- App starts and opens cached configuration while offline.
+- No private URLs, credentials, tokens, or DRM key material are present in the public repository or build logs.
+
+## 10. Delivery sequence
+
+1. Documentation and architecture (this document).
+2. Add normalized Live TV model, M3U/JSON adapters, local private import, and unit tests.
+3. Add home section selector and dedicated Live TV browsing UI.
+4. Add dedicated Live TV player, channel overlay, and failover.
+5. Improve VOD catalog/detail/playback fallback and source health.
+6. Run local Android unit tests and build; inspect APK and test on Android TV.
+7. Only publish a release when explicitly requested. Do not trigger GitHub Actions or release automatically.
+
+## 11. Explicit non-goals
+
+- No DRM circumvention, license extraction, or credential copying.
+- No public redistribution of personal IPTV URLs.
+- No forced replacement of the existing VOD player.
+- No automatic GitHub Actions, OTA publication, or stable release as part of implementation.
+- No coupling between Android TV Live TV and the Stremio addon unless a separate requirement is approved.
