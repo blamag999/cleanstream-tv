@@ -26,7 +26,9 @@ import androidx.media3.ui.PlayerView;
 import androidx.media3.ui.TrackSelectionDialogBuilder;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 import org.json.JSONObject;
@@ -50,6 +52,7 @@ public final class PlayerActivity extends Activity {
     private SourceConfig.MediaItem item;
     private SourceConfig.StreamLink currentLink;
     private final List<List<SourceConfig.StreamLink>> episodes = new ArrayList<>();
+    private final Set<String> attemptedStreamUrls = new HashSet<>();
     private int episodeIndex;
     private boolean episodic;
     private boolean resolving;
@@ -297,6 +300,7 @@ public final class PlayerActivity extends Activity {
         saveProgress();
         clearNextEpisode();
         episodeIndex = index;
+        attemptedStreamUrls.clear();
         SourceConfig.StreamLink link = preferredLink(episodes.get(index));
         startLink(link, resumePosition(link), true);
     }
@@ -320,6 +324,7 @@ public final class PlayerActivity extends Activity {
             return;
         }
         currentLink = link;
+        attemptedStreamUrls.add(link.url);
         savedPosition = position;
         completed = false;
         playbackReady = false;
@@ -352,7 +357,7 @@ public final class PlayerActivity extends Activity {
                     }
                 }
                 @Override public void onPlayerError(PlaybackException error) {
-                    showPlaybackError();
+                    if (!tryNextStreamAfterError()) showPlaybackError();
                 }
             });
             handler.removeCallbacks(skipWatcher);
@@ -362,6 +367,28 @@ public final class PlayerActivity extends Activity {
         player.prepare();
         player.setPlayWhenReady(autoplay);
         updatePauseIndicator();
+    }
+
+    /** Try each remaining direct server once for the current episode; never auto-open embeds. */
+    private boolean tryNextStreamAfterError() {
+        if (currentLink == null || episodeIndex < 0 || episodeIndex >= episodes.size()) return false;
+        List<SourceConfig.StreamLink> available = episodes.get(episodeIndex);
+        int currentIndex = available.indexOf(currentLink);
+        for (int offset = 1; offset < available.size(); offset++) {
+            int index = currentIndex < 0 ? offset - 1 : (currentIndex + offset) % available.size();
+            SourceConfig.StreamLink candidate = available.get(index);
+            if (candidate.embedded || candidate.url == null || candidate.url.isEmpty()
+                    || attemptedStreamUrls.contains(candidate.url)) continue;
+            long position = savedPosition;
+            if (player != null && playbackReady && player.isCurrentMediaItemSeekable()) {
+                position = Math.max(position, player.getCurrentPosition());
+            }
+            saveProgress();
+            showBanner("Nguồn phát lỗi, đang thử máy chủ tiếp theo…", 3_000L);
+            startLink(candidate, position, true);
+            return true;
+        }
+        return false;
     }
 
     private boolean hasFixedDuration() {
@@ -633,6 +660,7 @@ public final class PlayerActivity extends Activity {
             long position = player == null ? 0L : player.getCurrentPosition();
             boolean autoplay = player == null || player.getPlayWhenReady();
             saveProgress();
+            attemptedStreamUrls.clear();
             legacyPrefs().edit().putString(serverPreference(), link.server).apply();
             startLink(link, position, autoplay);
         }, null);
@@ -715,7 +743,10 @@ public final class PlayerActivity extends Activity {
         labels.add(getString(R.string.retry_load));
         actions.add(() -> {
             if (currentLink == null) resolve();
-            else startLink(currentLink, player.getCurrentPosition(), true);
+            else {
+                attemptedStreamUrls.remove(currentLink.url);
+                startLink(currentLink, player == null ? savedPosition : player.getCurrentPosition(), true);
+            }
         });
         if (alternatives) {
             labels.add(getString(R.string.choose_stream));
