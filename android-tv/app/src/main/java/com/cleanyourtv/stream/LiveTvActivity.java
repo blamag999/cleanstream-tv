@@ -27,6 +27,7 @@ public final class LiveTvActivity extends Activity {
     private final List<LiveChannel> channels = new ArrayList<>();
     private LinearLayout list;
     private TextView status;
+    private boolean showFavorites;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -47,6 +48,23 @@ public final class LiveTvActivity extends Activity {
         importButton.setText("Nhập M3U / NetTVgo JSON");
         importButton.setOnClickListener(v -> pickPlaylist());
         header.addView(importButton);
+        Button favoritesButton = new Button(this);
+        favoritesButton.setText("Yêu thích");
+        favoritesButton.setOnClickListener(v -> {
+            showFavorites = !showFavorites;
+            favoritesButton.setText(showFavorites ? "Tất cả kênh" : "Yêu thích");
+            render(new ArrayList<>(channels));
+        });
+        header.addView(favoritesButton);
+        Button recentButton = new Button(this);
+        recentButton.setText("Kênh gần đây");
+        recentButton.setOnClickListener(v -> {
+            String lastId = LiveTvState.getLastChannelId(this);
+            int lastIndex = findChannelIndex(lastId);
+            if (lastIndex >= 0) openChannel(lastIndex);
+            else Toast.makeText(this, "Chưa có kênh đã xem gần đây.", Toast.LENGTH_SHORT).show();
+        });
+        header.addView(recentButton);
         root.addView(header);
 
         status = new TextView(this);
@@ -112,6 +130,7 @@ public final class LiveTvActivity extends Activity {
         for (int i = 0; i < channels.size(); i++) {
             final int index = i;
             LiveChannel channel = channels.get(i);
+            if (showFavorites && !LiveTvState.isFavorite(this, channel.id)) continue;
             String nextGroup = channel.group.isEmpty() ? "Khác" : channel.group;
             if (!nextGroup.equals(group)) {
                 group = nextGroup;
@@ -123,20 +142,43 @@ public final class LiveTvActivity extends Activity {
                 heading.setPadding(8, 16, 8, 8);
                 list.addView(heading);
             }
+            LinearLayout channelRow = new LinearLayout(this);
+            channelRow.setOrientation(LinearLayout.HORIZONTAL);
             Button row = new Button(this);
             row.setText(channel.title + (channel.candidates.isEmpty() ? "  ·  Chưa có URL direct tương thích" : ""));
             row.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            row.setOnClickListener(v -> {
-                if (channel.candidates.isEmpty()) {
-                    Toast.makeText(this, "Kênh này không có luồng direct được hỗ trợ.", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                Intent play = new Intent(this, LivePlayerActivity.class);
-                play.putExtra(LivePlayerActivity.EXTRA_INDEX, index);
-                startActivity(play);
+            row.setOnClickListener(v -> openChannel(index));
+            channelRow.addView(row, new LinearLayout.LayoutParams(0, -2, 1));
+            Button favorite = new Button(this);
+            favorite.setText(LiveTvState.isFavorite(this, channel.id) ? "★" : "☆");
+            favorite.setContentDescription("Bật/tắt yêu thích " + channel.title);
+            favorite.setOnClickListener(v -> {
+                LiveTvState.toggleFavorite(this, channel.id);
+                favorite.setText(LiveTvState.isFavorite(this, channel.id) ? "★" : "☆");
             });
-            list.addView(row, new LinearLayout.LayoutParams(-1, -2));
+            channelRow.addView(favorite, new LinearLayout.LayoutParams(-2, -2));
+            list.addView(channelRow, new LinearLayout.LayoutParams(-1, -2));
         }
+    }
+
+    private void openChannel(int index) {
+        if (index < 0 || index >= channels.size()) return;
+        LiveChannel channel = channels.get(index);
+        if (channel.candidates.isEmpty()) {
+            Toast.makeText(this, "Kênh này không có luồng direct được hỗ trợ.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Intent play = new Intent(this, LivePlayerActivity.class);
+        play.putExtra(LivePlayerActivity.EXTRA_INDEX, index);
+        startActivity(play);
+    }
+
+    private int findChannelIndex(String id) {
+        if (id == null || id.isEmpty()) return -1;
+        for (int i = 0; i < channels.size(); i++) {
+            if (id.equals(channels.get(i).id)) return i;
+        }
+        return -1;
     }
 
     private static List<LiveChannel> parseSource(String text) {
