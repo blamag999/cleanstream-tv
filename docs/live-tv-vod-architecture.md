@@ -207,3 +207,7 @@ Requirements:
 - Each candidate is attempted at most once per episode selection. Embedded/WebView links remain manual choices and are never auto-opened during failover.
 - A new episode selection starts a fresh attempt cycle. Manual stream selection remains available after automatic candidates are exhausted.
 - This is an error-triggered fallback only; startup/no-data watchdogs and real-device validation remain pending.
+
+- Implemented the first VOD playback fallback pass in `PlayerActivity`: after a Media3 error it tries the next unattempted direct stream for the same episode, preserving the current playback position when available.
+- Each direct URL is attempted once per episode selection. A new episode or an explicit manual server choice resets the attempt set; the existing retry action can retry the current server.
+- Embedded links are excluded from automatic failover and remain available through the manual stream picker. No startup watchdog, short-stream detection, or device validation has been added yet.
