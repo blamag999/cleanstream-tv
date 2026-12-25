@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
 
 /** Parses public playlist formats into the Live TV model. Private URLs should be imported locally. */
 public final class LiveTvParser {
-    private static final Pattern ATTRIBUTE = Pattern.compile("([a-zA-Z0-9_-]+)=\\"([^\\"]*)\\"");
+    private static final Pattern ATTRIBUTE = Pattern.compile("([a-zA-Z0-9_-]+)=\\x22([^\\x22]*)\\x22");
 
     private LiveTvParser() {}
 
