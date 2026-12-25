@@ -73,6 +73,7 @@ public final class LivePlayerActivity extends Activity {
         channelIndex = (index + channels.size()) % channels.size();
         candidateIndex = 0;
         LiveChannel channel = channels.get(channelIndex);
+        LiveTvState.recordChannel(this, channel.id);
         overlay.setText(channel.title + "  ·  " + (channelIndex + 1) + "/" + channels.size());
         if (channel.candidates.isEmpty()) {
             Toast.makeText(this, "Kênh không có luồng direct tương thích.", Toast.LENGTH_SHORT).show();
