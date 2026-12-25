@@ -23,7 +23,7 @@ import java.util.List;
 /** Local-first Live TV playlist browser. Personal playlists are kept in app-private storage. */
 public final class LiveTvActivity extends Activity {
     private static final int PICK_PLAYLIST = 4102;
-    private static final String PLAYLIST_FILE = "live-tv-playlist.m3u";
+    private static final String PLAYLIST_FILE = "live-tv-source.txt";
     private final List<LiveChannel> channels = new ArrayList<>();
     private LinearLayout list;
     private TextView status;
@@ -44,7 +44,7 @@ public final class LiveTvActivity extends Activity {
         title.setTypeface(null, android.graphics.Typeface.BOLD);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         Button importButton = new Button(this);
-        importButton.setText("Nhập playlist M3U");
+        importButton.setText("Nhập M3U / NetTVgo JSON");
         importButton.setOnClickListener(v -> pickPlaylist());
         header.addView(importButton);
         root.addView(header);
@@ -80,7 +80,7 @@ public final class LiveTvActivity extends Activity {
         try (InputStream in = getContentResolver().openInputStream(data.getData())) {
             if (in == null) throw new IllegalStateException("Không đọc được tệp");
             String text = readAll(in);
-            List<LiveChannel> parsed = LiveTvParser.parseM3u(text, "local-import");
+            List<LiveChannel> parsed = parseSource(text);
             if (parsed.isEmpty()) {
                 Toast.makeText(this, "Playlist không có kênh M3U hợp lệ.", Toast.LENGTH_LONG).show();
                 return;
@@ -96,7 +96,7 @@ public final class LiveTvActivity extends Activity {
 
     private void loadSavedPlaylist() {
         try (FileInputStream in = openFileInput(PLAYLIST_FILE)) {
-            render(LiveTvParser.parseM3u(readAll(in), "local-import"));
+            render(parseSource(readAll(in)));
         } catch (Exception e) {
             status.setText("Chưa có playlist. Hãy nhập tệp M3U cá nhân để bắt đầu.");
             render(new ArrayList<>());
@@ -139,6 +139,12 @@ public final class LiveTvActivity extends Activity {
         }
     }
 
+    private static List<LiveChannel> parseSource(String text) {
+        String trimmed = text == null ? "" : text.trim();
+        if (trimmed.startsWith("{")) return LiveTvParser.parseNetTvJson(trimmed, "local-nettv-json");
+        return LiveTvParser.parseM3u(trimmed, "local-import");
+    }
+
     private String readAll(InputStream input) throws Exception {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         byte[] buffer = new byte[8192];
@@ -149,7 +155,7 @@ public final class LiveTvActivity extends Activity {
 
     static List<LiveChannel> getChannels(Activity activity) {
         try (FileInputStream in = activity.openFileInput(PLAYLIST_FILE)) {
-            return LiveTvParser.parseM3u(new String(readStatic(in), StandardCharsets.UTF_8), "local-import");
+            return parseSource(new String(readStatic(in), StandardCharsets.UTF_8));
         } catch (Exception e) { return new ArrayList<>(); }
     }
 
