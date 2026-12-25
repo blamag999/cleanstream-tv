@@ -1,6 +1,6 @@
 # QuayPhim Live TV + VOD Architecture
 
-Status: approved scope / implementation pending  
+Status: implementation in progress — normalized model and initial parsers added; Android UI/player integration pending  
 Branch: `feature/live-tv-vod`  
 Baseline reviewed: `main` at `b78d6c0e3ad7069ed775ae6e8250fabd38e146b7`  
 Reference: `docs/nettvgo-apk-analysis.md` and the user-provided `vn.nettv.go.apk`.
@@ -22,6 +22,15 @@ The existing VOD experience and its data must remain intact while Live TV is int
 - Media3 ExoPlayer HLS support is already included. A dedicated Live TV player can reuse the dependency without inheriting VOD episode semantics.
 - Current VOD providers in `sources.json`: KKPhim, NguonC, and Phim4K. Some source-level fallback URLs already exist, but cross-provider catalog fallback and reliable playback failover need explicit behavior.
 - NetTVgo reference provides useful patterns: remote source configuration with ETag/cache, JSON and M3U ingestion, channel groups, channel overlay while watching, last-channel persistence, multiple candidate URLs, startup watchdog, short-stream detection, and player failover.
+
+## Implementation progress
+
+- Added `LiveChannel` as a separate normalized channel model; it does not reuse the VOD `MediaItem`.
+- Added `LiveTvParser` for M3U metadata and the NetTVgo-style `channels` JSON structure.
+- M3U parsing captures `tvg-id`, `tvg-logo`, `group-title`, User-Agent, and Referer metadata.
+- NetTVgo JSON parsing currently accepts only direct HTTP(S) candidates and skips entries carrying key/license/DRM/token/authorization fields. WebView, flow, parser, and other dynamic resolver types are intentionally not imported.
+- Added unit tests for M3U metadata/headers, direct-only JSON candidate selection, malformed JSON, and tvg-id normalization.
+- These tests have been authored but have **not yet been executed**. The repository connector can update source files, but this session does not currently have a local Android/Gradle checkout to run the build.
 
 ## 3. Application navigation
 
