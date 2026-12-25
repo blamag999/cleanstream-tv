@@ -249,31 +249,14 @@ public final class SourceConfig {
         }
 
         String primaryUrl = source.detailUrl.replace("{id}", item.id);
-        DetailResult primaryResult = null;
-        IOException primaryError = null;
-        try {
-            primaryResult = parseDetailResponse(source, item, httpGet(primaryUrl));
-            if (!primaryResult.links.isEmpty() || source.detailFallbackUrl.isEmpty()) return primaryResult;
-        } catch (IOException e) {
-            primaryError = e;
-            if (source.detailFallbackUrl.isEmpty()) throw e;
-        }
-
-        if (!source.detailFallbackUrl.isEmpty()) {
-            String fallbackUrl = source.detailFallbackUrl.replace("{id}", item.id);
-            try {
-                DetailResult fallbackResult = parseDetailResponse(source, item, httpGet(fallbackUrl));
-                if (!fallbackResult.links.isEmpty()) return fallbackResult;
-                // Keep the primary response's metadata if the mirror also has no playable links.
-                return primaryResult != null ? primaryResult : fallbackResult;
-            } catch (IOException fallbackError) {
-                if (primaryResult != null) return primaryResult;
-                throw fallbackError;
-            }
-        }
-        if (primaryError != null) throw primaryError;
-        return primaryResult != null ? primaryResult
-                : new DetailResult(item.title, item.poster, item.summary, new ArrayList<>(), source.series);
+        boolean hasFallback = !source.detailFallbackUrl.isEmpty();
+        String fallbackUrl = hasFallback ? source.detailFallbackUrl.replace("{id}", item.id) : "";
+        return VodDetailFallbackPolicy.resolve(
+                hasFallback,
+                () -> parseDetailResponse(source, item, httpGet(primaryUrl)),
+                hasFallback ? () -> parseDetailResponse(source, item, httpGet(fallbackUrl)) : null,
+                result -> result.links
+        );
     }
 
     /** Parses one provider response. Fallback is deliberately confined to the same provider and item ID. */

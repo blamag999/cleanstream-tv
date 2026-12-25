@@ -1,6 +1,6 @@
 # QuayPhim Live TV + VOD Architecture
 
-Status: implementation in progress — initial model, parsers, home selector, local import, and dedicated Live TV player added; build/device verification pending  
+Status: implementation in progress — VOD bounded failover, startup watchdog, pure-Java policy tests, and Live TV separation updated; full Gradle/Android SDK build and real-device verification still pending (Android SDK absent in local environment)  
 Branch: `feature/live-tv-vod`  
 Baseline reviewed: `main` at `b78d6c0e3ad7069ed775ae6e8250fabd38e146b7`  
 Reference: `docs/nettvgo-apk-analysis.md` and the user-provided `vn.nettv.go.apk`.
@@ -210,4 +210,29 @@ Requirements:
 
 - Implemented the first VOD playback fallback pass in `PlayerActivity`: after a Media3 error it tries the next unattempted direct stream for the same episode, preserving the current playback position when available.
 - Each direct URL is attempted once per episode selection. A new episode or an explicit manual server choice resets the attempt set; the existing retry action can retry the current server.
-- Embedded links are excluded from automatic failover and remain available through the manual stream picker. No startup watchdog, short-stream detection, or device validation has been added yet.
+- Embedded links are excluded from automatic failover and remain available through the manual stream picker.
+
+### Audit, Startup Watchdog & Policy Extraction (2026-12-26)
+
+- **Pure-Java policies extracted:**
+  - `VodFailoverPolicy`: bounded same-episode candidate selection. Fixes an off-by-one bug where the last candidate was skipped if `currentLink` was not present in the episode list; skips null/blank/duplicate/embedded URLs; resets on episode switch or manual server pick.
+  - `VodDetailFallbackPolicy`: provider-local detail fallback used by `SourceConfig.fetchDetail`. Keeps primary metadata when the mirror returns no streams or errors; does not call the mirror when primary already has streams.
+  - `StartupWatchdogPolicy`: single-generation startup timeout state machine (`DEFAULT_TIMEOUT_MS = 15_000L`) and completion guard (`canCompleteEpisode`).
+- **Playback Startup Watchdog (`PlayerActivity`):**
+  - Arms a 15-second startup timeout only when the activity is started, `playWhenReady` is true, and `STATE_READY` has not been reached.
+  - Cancelled immediately on `STATE_READY`, `STATE_IDLE`, `STATE_ENDED`, pause (`playWhenReady == false`), episode switch, URL/server switch, `onPlayerError`, and `onStop`/release.
+  - On timeout, routes through the same bounded `VodFailoverPolicy`; if candidates are exhausted, stops playback and shows the error dialog with Retry and manual server picker.
+  - Completion guard: `STATE_ENDED` only triggers `finishPlayback()` when `trackHistory && playbackReady && hasFixedDuration()`, preventing live or unknown-duration streams from being marked completed.
+- **Live TV / VOD separation & parser audit:**
+  - `MainActivity.visibleSidebarSources()` now filters strictly to `json_api` sources so `public-m3u-example` (`type: "m3u"`) is not mixed into the VOD sidebar or VOD global search.
+  - `LiveTvActivity.pickPlaylist()` adds `application/json` to `EXTRA_MIME_TYPES`.
+  - `LiveTvParser.parseNetTvJson()` handles array-typed `group` fields, accepts direct `provider` entries, and blocks `keys`, `clearkey`, `widevine`, `cookie`, `headers`, `httpConfig`, and `shaka.html`/`keys=`/`token=` URLs.
+- **VOD endpoint verification (`sources.json`):**
+  - Verified live HTTP 200 JSON responses for KKPhim (`phimapi.com`), NguonC primary (`phim.nguonc.com`) + mirror (`nguonc.com` with same slug), and Phim4K (`vsmov.com`). No unverified mirrors were added.
+- **Build & test status (local environment: Windows 11, OpenJDK 17.0.20.1, Gradle 8.9, Android SDK NOT installed):**
+  - `./gradlew testDebugUnitTest` & `./gradlew assembleDebug`: **FAILED (environment error)** — `SDK location not found` (`ANDROID_HOME` / `local.properties` not configured and no Android SDK installed on host).
+  - Standalone JDK 17 + JUnit 4.13.2 execution of pure-Java tests (`VodFailoverPolicyTest`, `VodDetailFallbackPolicyTest`, `StartupWatchdogPolicyTest`, `PlaybackEndTest`, `TvLayoutMetricsTest`, `TvUiPolicyTest`): **PASS (29/29 tests)**.
+  - Android-dependent unit tests (`LiveTvParserTest`, `EpisodeGroupingTest`, `SkipRangesTest`) and APK compilation (`assembleDebug`) have **not** been executed yet and require an Android SDK 34 environment.
+- **Remaining limitations & Android TV device checks needed:**
+  - Run `./gradlew testDebugUnitTest` and `./gradlew assembleDebug` in an environment with Android SDK 34 installed.
+  - Verify on a real Android TV device: Home Live TV/VOD separation, D-pad focus, VOD startup watchdog timeout failover on slow/dead streams, manual Retry/server selection, episode completion & watch history, and Live TV local M3U/JSON import + channel zapping.

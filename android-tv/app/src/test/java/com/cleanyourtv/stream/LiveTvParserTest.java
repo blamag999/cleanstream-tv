@@ -25,15 +25,20 @@ public class LiveTvParserTest {
 
     @Test public void parsesOnlyDirectNetTvCandidates() {
         String json = """
-                {"channels":[{"id":"1","title":"News","group":"Local","tvgId":"news.id",
+                {"channels":[{"id":"1","title":"News","group":["Local","Extra"],"tvgId":"news.id",
                 "urls":[{"type":"webview","url":"https://page.example"},
                 {"type":"direct","url":"https://stream.example/live.m3u8"},
-                {"type":"direct","url":"https://protected.example/live.m3u8","license":"x"}]}]}
+                {"provider":"direct","url":"https://stream2.example/live.m3u8"},
+                {"url":"https://proxy.example/shaka.html?videoUrl=x&keys=a:b"},
+                {"type":"direct","url":"https://protected.example/live.m3u8","license":"x"},
+                {"type":"direct","url":"https://authed.example/live.m3u8","headers":{"Authorization":"Bearer x"}}]}]}
                 """;
         List<LiveChannel> channels = LiveTvParser.parseNetTvJson(json, "personal");
         assertEquals(1, channels.size());
-        assertEquals(1, channels.get(0).candidates.size());
+        assertEquals("Local", channels.get(0).group);
+        assertEquals(2, channels.get(0).candidates.size());
         assertEquals("https://stream.example/live.m3u8", channels.get(0).candidates.get(0).url);
+        assertEquals("https://stream2.example/live.m3u8", channels.get(0).candidates.get(1).url);
     }
 
     @Test public void malformedJsonReturnsEmptyList() {

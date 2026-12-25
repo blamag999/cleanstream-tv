@@ -73,16 +73,16 @@ public final class LiveTvParser {
                 if (title.isEmpty()) continue;
                 String tvgId = item.optString("tvgId", "").trim();
                 String id = item.optString("id", tvgId.isEmpty() ? title : tvgId).trim();
-                String group = item.optString("group", "").trim();
+                String group = extractGroup(item);
                 String logo = item.optString("thumbnail", "").trim();
                 JSONArray urls = item.optJSONArray("urls");
                 List<LiveChannel.Candidate> candidates = new ArrayList<>();
                 if (urls != null) {
                     for (int j = 0; j < urls.length(); j++) {
                         JSONObject entry = urls.optJSONObject(j);
-                        if (entry == null || !"direct".equalsIgnoreCase(entry.optString("type", ""))) continue;
+                        if (!isDirectCandidate(entry)) continue;
                         String url = entry.optString("url", "").trim();
-                        if (isHttpUrl(url) && !containsCredentialMaterial(entry)) {
+                        if (isHttpUrl(url) && !containsCredentialMaterial(entry, url)) {
                             candidates.add(new LiveChannel.Candidate(url, new LinkedHashMap<>()));
                         }
                     }
@@ -101,12 +101,36 @@ public final class LiveTvParser {
                 .replaceAll("\\p{M}+", "").trim().toLowerCase(Locale.ROOT);
     }
 
-    private static boolean containsCredentialMaterial(JSONObject entry) {
-        String[] blocked = {"key", "license", "licenseUrl", "drm", "token", "authorization"};
+    private static String extractGroup(JSONObject item) {
+        Object raw = item.opt("group");
+        if (raw instanceof JSONArray) {
+            JSONArray arr = (JSONArray) raw;
+            for (int i = 0; i < arr.length(); i++) {
+                String value = arr.optString(i, "").trim();
+                if (!value.isEmpty()) return value;
+            }
+            return "";
+        }
+        return item.optString("group", "").trim();
+    }
+
+    private static boolean isDirectCandidate(JSONObject entry) {
+        if (entry == null) return false;
+        String type = entry.optString("type", "").trim();
+        if (!type.isEmpty()) return "direct".equalsIgnoreCase(type);
+        String provider = entry.optString("provider", "").trim();
+        return provider.isEmpty() || "direct".equalsIgnoreCase(provider);
+    }
+
+    private static boolean containsCredentialMaterial(JSONObject entry, String url) {
+        String[] blocked = {"key", "keys", "license", "licenseUrl", "drm", "clearkey", "widevine",
+                "token", "authorization", "cookie", "headers", "httpConfig"};
         for (String field : blocked) {
             if (entry.has(field) && !entry.isNull(field)) return true;
         }
-        return false;
+        String lower = url.toLowerCase(Locale.ROOT);
+        return lower.contains("keys=") || lower.contains("clearkey")
+                || lower.contains("shaka.html") || lower.contains("token=");
     }
 
     private static boolean isHttpUrl(String url) {
