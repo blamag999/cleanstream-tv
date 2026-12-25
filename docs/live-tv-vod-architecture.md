@@ -23,6 +23,10 @@ The existing VOD experience and its data must remain intact while Live TV is int
 - Current VOD providers in `sources.json`: KKPhim, NguonC, and Phim4K. Some source-level fallback URLs already exist, but cross-provider catalog fallback and reliable playback failover need explicit behavior.
 - NetTVgo reference provides useful patterns: remote source configuration with ETag/cache, JSON and M3U ingestion, channel groups, channel overlay while watching, last-channel persistence, multiple candidate URLs, startup watchdog, short-stream detection, and player failover.
 
+## Next implementation slice
+
+The next slice is local Live TV state: persist favorites, recent-channel order, and the last selected channel using stable channel IDs; restore selection safely after playlist reload; keep this state separate from VOD history. Add focused unit tests for state ordering and missing-channel recovery before moving to VOD provider redundancy. No private playlist URLs or headers may enter preferences or repository files.
+
 ## Implementation progress
 
 - Added a Home selector that separates the existing VOD activity from the new Live TV area; the launcher now opens this selector.
