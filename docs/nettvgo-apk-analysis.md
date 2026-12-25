@@ -71,26 +71,64 @@
 
 ---
 
-## 4. Cơ chế phát video & xử lý lỗi (`PlayerActivity`)
+## 4. Cơ chế phát video, xử lý luồng & ClearKey DRM (`PlayerActivity`)
 
-- **Đa nguồn dự phòng (Auto-failover):** Mỗi kênh giữ danh sách nhiều URL kèm `headers`, `labels`, `types`. Khi một nguồn lỗi, quá thời gian khởi tạo (`START_TIMEOUT_MS`), hết luồng sớm (`SHORT_CLIP_MS`), hoặc không hỗ trợ container, trình phát tự động chuyển sang nguồn kế tiếp (`switchToNext`).
-- **Xử lý đa giao thức:**
-  - Phát trực tiếp HLS (`.m3u8`) và MPEG-DASH (`.mpd`) qua AndroidX Media3.
-  - Hỗ trợ luồng `flow` (tự động resolve URL động qua `FlowResolver` với giới hạn `FLOW_TIMEOUT_MS`).
-  - Hỗ trợ fallback sang `WebViewPlayerActivity` nếu luồng không phát được trên ExoPlayer.
-- **Trải nghiệm Android TV:** Lưu `last_channel`, hiển thị thông tin kênh dạng `%02d  %s`, hỗ trợ mở danh sách kênh dạng overlay ngay trên màn hình đang phát.
+### A. Cách phân tích định dạng nguồn (`JsonParser`, `M3uParser`, `FlowResolver`)
+- **Định dạng `channels.json` (`JsonParser`):**
+  - Mỗi kênh gồm `id`, `title`, `tvgId`, `thumbnail`, `group`, `isHidden` và mảng `urls[]`.
+  - Mỗi phần tử trong `urls[]` có thể chỉ định `provider` và `headers` / `httpConfig`:
+    - `direct` (mặc định): phát trực tiếp URL HLS (`.m3u8`) hoặc DASH (`.mpd`) bằng Media3 ExoPlayer.
+    - `flow`: không phải URL video trực tiếp mà là cấu hình bước gọi API trung gian; `FlowResolver` gửi HTTP request (kèm `headers`/`httpConfig`), đọc JSON phản hồi và trích xuất URL phát thực tế theo đường dẫn `jsonPath` (tách bằng dấu `.`), giới hạn thời gian `FLOW_TIMEOUT_MS`.
+    - `json` / `parser`: các nguồn cần bước tiền xử lý/trích xuất URL từ phản hồi dữ liệu trước khi phát.
+    - `webview`: mở trực tiếp trong `WebViewPlayerActivity` (toàn màn hình, ẩn system UI).
+- **Định dạng M3U (`M3uParser`):**
+  - Hỗ trợ đọc thuộc tính `#EXTINF`: `group-title`, `tvg-logo`, `tvg-id`.
+  - Hỗ trợ đọc header tùy chỉnh theo 2 chuẩn phổ biến của IPTV:
+    - Dòng `#EXTVLCOPT:` (`http-user-agent`, `http-referrer` / `referer`).
+    - Hậu tố pipe sau URL (`<stream_url>|User-Agent=...&Referer=...`).
+- **Cách ứng dụng lọc các nhóm không mong muốn (`TvChannelCatalog`):**
+  - Nguồn đầu vào từ cộng đồng thường trộn lẫn nhiều nhóm (sự kiện thể thao, phim lẻ, radio, kênh quốc tế không liên quan).
+  - `TvChannelCatalog` áp dụng danh sách từ khóa ẩn (`HIDDEN_GROUP_MARKERS`) để loại bỏ các nhóm này ở tầng hiển thị, chỉ giữ lại và chuẩn hoá tên (`canonicalTitle`) cho nhóm kênh truyền hình chính theo `PREFERRED_GROUPS`.
+
+### B. Cách xử lý luồng DASH + ClearKey DRM trong Media3
+- Khi gặp URL có dạng trang player nhúng (`shaka.html`) chứa tham số query `videoUrl` cùng cặp khóa `keyId`/`key` (hoặc `keys=<kid_hex>:<key_hex>`):
+  1. `PlayerActivity` tách lấy URL manifest `.mpd` (`application/dash+xml`) và chuyển cặp hex `kid`/`key` sang byte (`hexToBytes`).
+  2. Hàm `buildClearKeyResponse` đóng gói thành JSON chuẩn JWK ClearKey:
+     ```json
+     {
+       "keys": [{ "kty": "oct", "kid": "<base64url>", "k": "<base64url>" }],
+       "type": "temporary"
+     }
+     ```
+  3. Tạo phiên DRM cục bộ với `C.CLEARKEY_UUID` (URL license giả lập `https://localhost/clearkey`) để phát trực tiếp bằng ExoPlayer thay vì mở WebView.
+  4. Nếu khởi tạo ClearKey lỗi (`clearkey init failed`) hoặc phát thất bại (`ClearKey playback failed, trying webview`), app tự động fallback sang `WebViewPlayerActivity` (đánh dấu bằng cờ `webViewFallbackTried` để tránh lặp vô hạn).
+
+### C. Đa nguồn dự phòng & trải nghiệm TV
+- **Auto-failover (`switchToNext`):** Mỗi kênh giữ danh sách nhiều URL kèm `headers`, `labels`, `types`. Khi gặp lỗi phát, quá thời gian khởi tạo (`START_TIMEOUT_MS`), luồng kết thúc sớm bất thường (`SHORT_CLIP_MS`), hoặc container không hỗ trợ, trình phát tự động chuyển sang nguồn kế tiếp.
+- **Trải nghiệm Android TV:** Lưu `last_channel`, hiển thị thông tin kênh dạng `%02d  %s` kèm thông số chất lượng (`Video quality: WxH ... kbps`), hỗ trợ mở danh sách kênh dạng overlay ngay trên màn hình đang phát.
 
 ---
 
 ## 5. Cơ chế OTA & Khóa thiết bị
 
-### Tự cập nhật OTA (`OtaUpdater`)
-- Kiểm tra file metadata phiên bản trên Cloudflare Workers (URL và token xác thực `X-OTA-Token` được mã hoá Base64 trong `BuildConfig`, có thêm query chống cache `?t=...` và header `Cache-Control: no-cache`).
-- Tải file `NetTVgo_update.apk`, kiểm tra toàn vẹn bằng **SHA-256**, kiểm tra phiên bản mới hơn và **xác thực chữ ký APK** khớp với ứng dụng hiện tại trước khi kích hoạt cài đặt qua `PackageInstaller` (`vn.nettv.go.OTA_INSTALL_STATUS`).
+### A. Quy trình tự cập nhật OTA (`OtaUpdater` & `OtaInstallReceiver`)
+1. **Kiểm tra phiên bản (`checkAsync`):**
+   - Giải mã Base64 URL cấu hình OTA (host trên Cloudflare Workers) và token xác thực gửi qua header `X-OTA-Token` (giá trị token gốc đã được lược bỏ khỏi tài liệu công khai).
+   - Gắn tham số chống cache `?t=<timestamp>` kèm header `Cache-Control: no-cache`.
+   - Phân tích nội dung file cấu hình dạng phân tách bằng ký tự `|` (gồm version code/name, URL tải APK, mã băm SHA-256, cờ bắt buộc cập nhật).
+2. **Tải và xác thực an toàn (`downloadApk`, `validateApk`):**
+   - Xóa file `NetTVgo_update.apk` cũ nếu có, tải bản mới về thư mục cache nội bộ (`ota/`), kiểm tra dung lượng tối thiểu và đối chiếu **SHA-256**.
+   - Kiểm tra file APK hợp lệ, `versionCode` lớn hơn bản đang cài, và **chữ ký số (APK signature)** trùng khớp với chữ ký của ứng dụng hiện tại (tránh cài nhầm/giả mạo APK).
+3. **Cài đặt (`install`, `OtaInstallReceiver`):**
+   - Nếu máy chưa cấp quyền cài ứng dụng không rõ nguồn gốc, mở thẳng `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES` (fallback `SECURITY_SETTINGS`) kèm hướng dẫn bật quyền.
+   - Ghi stream APK vào `PackageInstaller.Session` và lắng nghe kết quả qua `OtaInstallReceiver` với action `vn.nettv.go.OTA_INSTALL_STATUS`.
+   - Khi có bản cập nhật bắt buộc (`Bắt buộc cập nhật NetTVgo v...`), hiển thị hộp thoại chặn thao tác cho tới khi cập nhật hoặc đóng app.
 
-### Khóa thiết bị (`DeviceLock`)
+### B. Khóa thiết bị (`DeviceLock`)
 - Kiểm soát bởi cờ `BuildConfig.LOCKED` (bật ở flavor `locked`).
-- Kiểm tra thuộc tính hệ thống của ROM thiết bị (`REQUIRED_DISPLAY = "boxtruyenhinhos"`). Nếu không khớp, ứng dụng hiển thị hộp thoại thông báo và đóng ứng dụng.
+- Khi khởi chạy `MainActivity`, `DeviceLock.enforce()` đối chiếu thông tin bản dựng hệ thống (`Build.DISPLAY`) với chuỗi định danh ROM `REQUIRED_DISPLAY = "boxtruyenhinhos"`. Nếu không khớp, ứng dụng hiển thị hộp thoại thông báo và thoát.
+
+> **Lưu ý bảo mật & bản quyền:** Tài liệu này chỉ mô tả **cơ chế xử lý kỹ thuật** bên trong APK để tham khảo thiết kế. Repo công khai không lưu trữ token xác thực OTA thật, khóa giải mã DRM thật hay danh sách link luồng không bản quyền.
 
 ---
 
