@@ -618,7 +618,7 @@ public final class PlayerActivity extends Activity {
         currentLink = link;
         if (isLiveSource()) {
             livePlaybackGeneration++;
-            handler.removeCallbacksAndMessages(null);
+            handler.removeCallbacks(liveWatchdog);
             // Re-arm player-owned timers after invalidating any retry from the previous channel.
             liveWatchdogStarted = false;
             liveRecoveryCount = 0;
