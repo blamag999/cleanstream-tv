@@ -878,7 +878,8 @@ public final class MainActivity extends Activity {
             android.content.pm.PackageInfo info =
                     getPackageManager().getPackageInfo(getPackageName(), 0);
             String versionName = info.versionName == null ? "—" : info.versionName;
-            long versionCode = info.getLongVersionCode();
+            long versionCode = android.os.Build.VERSION.SDK_INT >= 28
+                    ? info.getLongVersionCode() : info.versionCode;
             new AlertDialog.Builder(this)
                     .setTitle(R.string.app_version_info)
                     .setMessage(getString(R.string.app_version_details, versionName, versionCode))
