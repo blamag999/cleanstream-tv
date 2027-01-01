@@ -154,7 +154,7 @@ public final class PlayerActivity extends Activity {
         playerStatus = findViewById(R.id.playerStatus);
         configureBottomControls();
         playerView.setOnClickListener(v -> {
-            if (player != null) revealControls();
+            if (player != null) revealControls(false);
         });
         playerView.setOnLongClickListener(v -> {
             showPlaybackSettings();
