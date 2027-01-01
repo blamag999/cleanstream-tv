@@ -1,4 +1,4 @@
-name: Build Android TV release
+name: Build Android TV APK
 
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: android-tv-release
@@ -33,14 +33,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-
-      - name: Ensure release tag does not already exist
-        shell: bash
-        run: |
-          if git ls-remote --exit-code --tags origin "refs/tags/v$RELEASE_VERSION" >/dev/null 2>&1; then
-            echo "Release tag v$RELEASE_VERSION already exists; refusing to overwrite it."
-            exit 1
-          fi
 
       - uses: actions/setup-java@v4
         with:
@@ -72,7 +64,7 @@ jobs:
           unset SIGNING_KEYSTORE_BASE64
 
           bash ./gradlew :app:assembleRelease --no-daemon --console=plain
-          apk="$RUNNER_TEMP/QuayPhim-TV.apk"
+          apk="$RUNNER_TEMP/QuayPhim-TV-v$RELEASE_VERSION.apk"
           cp app/build/outputs/apk/release/app-release.apk "$apk"
 
           sdk_tools="$ANDROID_HOME/build-tools/34.0.0"
@@ -82,14 +74,10 @@ jobs:
           certificate="$("$sdk_tools/apksigner" verify --print-certs "$apk")"
           grep -F 'Signer #1 certificate SHA-256 digest: 50c0df16059752fbf312dc0a051209004e27233da05d0e85b96a323133f8b8dc' <<< "$certificate" >/dev/null
 
-      - name: Publish GitHub Release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "v$RELEASE_VERSION" "$RUNNER_TEMP/QuayPhim-TV.apk" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --title "Quầy Phim $RELEASE_VERSION" \
-            --notes "Bản cập nhật Quầy Phim cho Android TV." \
-            --latest
+      - name: Upload versioned APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuayPhim-TV-v${{ inputs.version }}
+          path: ${{ runner.temp }}/QuayPhim-TV-v${{ inputs.version }}.apk
+          if-no-files-found: error
+          retention-days: 30
