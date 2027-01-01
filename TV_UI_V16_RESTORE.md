@@ -31,7 +31,7 @@ Không tuyên bố UI đã đạt nếu chưa build và chạy thử trên Andro
 - Live stream không hỗ trợ seek sẽ không bị tua; phím media rewind/fast-forward tiếp tục tuân theo khả năng seek của stream.
 - Tự ẩn thanh điều khiển sau thời gian mặc định 5 giây.
 
-## Kiểm thử bắt buộc cho v1.7.2
+## Kiểm thử bắt buộc cho v1.7.3
 - D-pad khi thanh điều khiển ẩn và khi hiện; focus UP/DOWN và điều hướng qua các nút.
 - OK/ENTER trên nút phát/tạm dừng và các nút chọn tập/nguồn.
 - Phát phim đơn, phim nhiều tập, tập có nhiều nguồn; đổi tập/nguồn không làm mất vị trí xem ngoài hành vi hiện có.
@@ -41,6 +41,6 @@ Không tuyên bố UI đã đạt nếu chưa build và chạy thử trên Andro
 ## Build workflow correction — 2027-01-01
 - GitHub Actions run #11 failed at `PlayerActivity.java:157`: a call to `revealControls()` did not match the method signature `revealControls(boolean)`. Fixed by calling `revealControls(false)`.
 - Workflow trigger remains **manual only** (`workflow_dispatch`); pushing commits does not start a build or publish a release.
-- When manually triggered with the approved version, the workflow builds and verifies the signed APK, names it `QuayPhim-TV-v1.7.2.apk`, and uploads an artifact named `QuayPhim-TV-v1.7.2` (30-day retention).
-- The same manual run then creates GitHub Release `v1.7.2` and attaches the versioned APK. Existing release tags are checked before building; an existing tag blocks the run rather than being overwritten.
+- When manually triggered with version `1.7.3`, the workflow builds and verifies the signed APK, names it `QuayPhim-TV-v1.7.3.apk`, and uploads an artifact named `QuayPhim-TV-v1.7.3` (30-day retention).
+- The same manual run then creates GitHub Release `v1.7.3` and attaches the versioned APK. Existing release tags are checked before building; an existing tag blocks the run rather than being overwritten.
 - Required validation includes package name, versionName, and signing certificate SHA-256. The build has not yet been verified successfully for the latest source until a manual Actions run completes.
