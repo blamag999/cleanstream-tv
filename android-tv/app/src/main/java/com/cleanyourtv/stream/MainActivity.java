@@ -883,7 +883,7 @@ public final class MainActivity extends Activity {
             new AlertDialog.Builder(this)
                     .setTitle(R.string.app_version_info)
                     .setMessage(getString(R.string.app_version_details, versionName, versionCode))
-                    .setPositiveButton(R.string.save, null)
+                    .setPositiveButton(android.R.string.ok, null)
                     .show();
         } catch (Exception error) {
             Toast.makeText(this, R.string.app_version_read_failed, Toast.LENGTH_SHORT).show();
