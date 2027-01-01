@@ -1124,6 +1124,9 @@ public final class PlayerActivity extends Activity {
         liveWatchdogStarted = false;
         liveRecoveryInProgress = false;
         liveNotPlayingSince = 0L;
+        livePlaybackGeneration++;
+        if (liveRecoveryRunnable != null) handler.removeCallbacks(liveRecoveryRunnable);
+        liveRecoveryRunnable = null;
         handler.removeCallbacks(liveWatchdog);
         clearNextEpisode();
         handler.removeCallbacksAndMessages(null);
