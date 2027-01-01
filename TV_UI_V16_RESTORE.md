@@ -105,3 +105,17 @@ Không tuyên bố UI đã đạt nếu chưa build và chạy thử trên Andro
 - Rollback: tạo backup thành công mới cho phép tiếp tục; sao lưu lỗi phải dừng; xác nhận uninstall/cài thủ công; cấp lại quyền folder; restore và đối chiếu dữ liệu.
 - Không chạy GitHub Actions để verify/build. Chỉ dùng workflow release khi người dùng yêu cầu phát hành rõ ràng.
 - Hiện chưa có local build hoặc kiểm thử runtime; các mục trên vẫn là cổng kiểm thử bắt buộc.
+
+
+## Điều chỉnh ngưỡng watchdog IPTV — 2027-01-01
+- Phát hiện treo thật (player READY/đang phát nhưng vị trí phát không tiến triển) giảm còn **5 giây**; watchdog vẫn lấy mẫu mỗi 2 giây nên thời điểm phát hiện thực tế tối đa xấp xỉ 6 giây kể từ lần tiến triển cuối.
+- Buffering liên tục vẫn giữ ngưỡng riêng **30 giây** để không coi mọi lần mạng chậm ngắn là treo kênh.
+- Retry vẫn tối đa 3 lượt với delay 3/6/10 giây; trước retry tải lại playlist M3U để lấy URL hiện hành.
+- Cần kiểm thử trên Android TV với stream khỏe, buffering ngắn, stream đứng hình, mất mạng và pause/resume để đánh giá false-positive ở ngưỡng 5 giây.
+
+## APK recovery v1.7.3
+- Nhánh riêng `recovery/v1.7.3-importer` được tạo từ tag `v1.7.3`; không thay đổi tag/release gốc.
+- Bổ sung RecoveryActivity trong Cài đặt để nhập backup JSON từ v1.7.4; xác minh packageName/schema và phục hồi settings, watch_history, playback_diagnostics.
+- Giữ versionName 1.7.3 / versionCode 14 để tương thích rollback. Tên APK dự kiến: `QuayPhim-TV-recovery-v1.7.3-c14.apk`.
+- Release gốc có asset `QuayPhim-TV-v1.7.3.apk`, SHA-256 `9ea71032dbfa01db2520bedec91165afc606d9ea83fe856ca6aadb5cf04ac8f9`; không ghi đè asset này.
+- Recovery source chưa build/test. APK phải được ký bằng đúng signing identity phát hành chính thức; debug signature không được chấp nhận.
