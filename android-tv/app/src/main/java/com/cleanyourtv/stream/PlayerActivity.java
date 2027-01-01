@@ -14,6 +14,8 @@ import android.view.View;
 import android.view.Gravity;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -40,6 +42,10 @@ public final class PlayerActivity extends Activity {
     private static final String KEY_RESUME_PREFIX = "resume_";
     private static final long MIN_RESUME_MS = 5_000L;
     private static final long SAVE_INTERVAL_MS = 10_000L;
+    private static final long LIVE_STALL_TIMEOUT_MS = 5_000L;
+    private static final long LIVE_BUFFER_TIMEOUT_MS = 30_000L;
+    private static final int MAX_LIVE_RECOVERIES = 3;
+    private static final long[] LIVE_RETRY_DELAYS_MS = {3_000L, 6_000L, 10_000L};
     private final Handler handler = new Handler(Looper.getMainLooper());
     private ExoPlayer player;
     private TextView skipBanner;
@@ -64,12 +70,184 @@ public final class PlayerActivity extends Activity {
     private View playPauseControl;
     private View pauseIndicator;
     private TextView playerStatus;
+    private FrameLayout liveChannelPanel;
+    private LinearLayout liveChannelRows;
+    private View liveChannelButton;
+    private List<SourceConfig.MediaItem> liveChannels = new ArrayList<>();
+    private boolean liveChannelDrawerOpen;
     private long savedPosition;
     private boolean playWhenReady = true;
     private boolean playbackReady;
     private boolean completed;
     private long lastSavedAt;
     private long lastSkippedTarget = -1L;
+    private long lastLiveProgressAt;
+    private long lastLivePositionMs = -1L;
+    private long liveBufferingSince;
+    private long liveNotPlayingSince;
+    private long liveRecoveryStartedAt;
+    private int liveRecoveryCount;
+    private boolean liveRecoveryInProgress;
+    private boolean liveRecoveryExhausted;
+    private boolean liveWatchdogStarted;
+    private Runnable liveRecoveryRunnable;
+    // Invalidates delayed retries whenever the user changes channel or playback is restarted.
+    private int livePlaybackGeneration;
+
+    private final Runnable liveWatchdog = new Runnable() {
+        @Override public void run() {
+            if (!started || !isLiveSource() || player == null || isFinishing() || liveRecoveryExhausted) return;
+            if (liveRecoveryInProgress || !player.getPlayWhenReady()) {
+                handler.postDelayed(this, 1_000L);
+                return;
+            }
+            long now = SystemClock.elapsedRealtime();
+            int state = player.getPlaybackState();
+            if (state == Player.STATE_BUFFERING) {
+                if (liveBufferingSince == 0L) liveBufferingSince = now;
+                if (now - liveBufferingSince >= LIVE_BUFFER_TIMEOUT_MS) {
+                    attemptLiveRecovery("P002", "Buffering kéo dài quá 5 giây");
+                }
+            } else {
+                liveBufferingSince = 0L;
+                if (state == Player.STATE_READY && player.isPlaying()) {
+                    liveNotPlayingSince = 0L;
+                    long position = player.getCurrentPosition();
+                    if (lastLivePositionMs < 0L || position > lastLivePositionMs + 250L
+                            || position < lastLivePositionMs - 1_000L) {
+                        lastLivePositionMs = position;
+                        lastLiveProgressAt = now;
+                        if (liveRecoveryCount > 0 && now - liveRecoveryStartedAt >= 30_000L) {
+                            liveRecoveryCount = 0;
+                        }
+                    } else if (lastLiveProgressAt > 0L && now - lastLiveProgressAt >= LIVE_STALL_TIMEOUT_MS) {
+                        attemptLiveRecovery("P001", "Vị trí phát không tiến triển trong 5 giây");
+                    }
+                } else if (state == Player.STATE_READY && player.getPlayWhenReady()) {
+                    if (liveNotPlayingSince == 0L) liveNotPlayingSince = now;
+                    if (now - liveNotPlayingSince >= LIVE_STALL_TIMEOUT_MS) {
+                        attemptLiveRecovery("P001", "Player READY nhưng không còn trạng thái đang phát");
+                    }
+                } else if (state == Player.STATE_READY) {
+                    liveNotPlayingSince = 0L;
+                    lastLiveProgressAt = now;
+                    lastLivePositionMs = player.getCurrentPosition();
+                }
+            }
+            handler.postDelayed(this, 2_000L);
+        }
+    };
+
+    private boolean isLiveSource() {
+        return source != null && "m3u".equals(source.type);
+    }
+
+    private void startLiveWatchdog() {
+        if (!isLiveSource() || liveWatchdogStarted) return;
+        liveWatchdogStarted = true;
+        lastLivePositionMs = player == null ? -1L : player.getCurrentPosition();
+        lastLiveProgressAt = SystemClock.elapsedRealtime();
+        handler.removeCallbacks(liveWatchdog);
+        handler.postDelayed(liveWatchdog, 1_000L);
+    }
+
+    private void attemptLiveRecovery(String code, String detail) {
+        if (!isLiveSource() || player == null || currentLink == null || liveRecoveryInProgress) return;
+        if (liveRecoveryCount >= MAX_LIVE_RECOVERIES) {
+            PlaybackErrorLog.add(this, "P006", item == null ? "Kênh TV" : item.title,
+                    code + ": " + detail, liveRecoveryCount, "Khôi phục tự động thất bại");
+            liveRecoveryInProgress = false;
+            liveRecoveryExhausted = true;
+            Toast.makeText(this, "P006 · Không thể tự khôi phục. Mở Nhật ký lỗi trong Cài đặt.", Toast.LENGTH_LONG).show();
+            showPlaybackError();
+            return;
+        }
+        int attempt = ++liveRecoveryCount;
+        long delay = LIVE_RETRY_DELAYS_MS[attempt - 1];
+        liveRecoveryInProgress = true;
+        liveRecoveryStartedAt = SystemClock.elapsedRealtime();
+        final int expectedGeneration = livePlaybackGeneration;
+        final SourceConfig.StreamLink expectedLink = currentLink;
+        PlaybackErrorLog.add(this, code, item == null ? "Kênh TV" : item.title,
+                detail, attempt, "Thử khôi phục sau " + (delay / 1000L) + " giây");
+        showBanner("Tín hiệu bị gián đoạn · Đang khôi phục " + attempt + "/" + MAX_LIVE_RECOVERIES, delay);
+        liveRecoveryRunnable = () -> {
+            liveRecoveryRunnable = null;
+            // A delayed retry must never restart a different channel or override a user pause.
+            if (expectedGeneration != livePlaybackGeneration || expectedLink != currentLink) return;
+            if (!started || player == null || isFinishing() || !player.getPlayWhenReady()) {
+                liveRecoveryInProgress = false;
+                return;
+            }
+            // Refresh the M3U first: some providers rotate signed stream URLs while a channel
+            // is playing. If refresh fails, fall back to the last known URL.
+            IO.execute(() -> {
+                SourceConfig.MediaItem refreshedChannel = null;
+                List<SourceConfig.MediaItem> refreshedChannels = null;
+                try {
+                    if (source != null && !source.url.isEmpty()) {
+                        refreshedChannels = SourceConfig.fetchItems(source, 1);
+                        String currentTitle = item == null ? "" : item.title;
+                        String currentId = item == null ? "" : item.id;
+                        for (SourceConfig.MediaItem candidate : refreshedChannels) {
+                            if (candidate.title.equals(currentTitle)) {
+                                refreshedChannel = candidate;
+                                break;
+                            }
+                        }
+                        if (refreshedChannel == null) {
+                            for (SourceConfig.MediaItem candidate : refreshedChannels) {
+                                if (candidate.id.equals(currentId)) {
+                                    refreshedChannel = candidate;
+                                    break;
+                                }
+                            }
+                        }
+                        LiveChannelStore.put(source.id, refreshedChannels);
+                    }
+                } catch (Exception ignored) {
+                    // A failed playlist refresh must not prevent retrying the last known URL.
+                }
+                final SourceConfig.MediaItem updatedChannel = refreshedChannel;
+                final List<SourceConfig.MediaItem> updatedChannels = refreshedChannels;
+                runOnUiThread(() -> {
+                    if (expectedGeneration != livePlaybackGeneration || expectedLink != currentLink) return;
+                    if (!started || player == null || isFinishing() || !player.getPlayWhenReady()) {
+                        liveRecoveryInProgress = false;
+                        return;
+                    }
+                    SourceConfig.StreamLink recoveryLink = expectedLink;
+                    if (updatedChannel != null && updatedChannel.directStreamUrl != null
+                            && !updatedChannel.directStreamUrl.isEmpty()) {
+                        item = updatedChannel;
+                        recoveryLink = new SourceConfig.StreamLink(updatedChannel.title,
+                                updatedChannel.directStreamUrl);
+                        currentLink = recoveryLink;
+                    }
+                    if (updatedChannels != null && !updatedChannels.isEmpty()) {
+                        liveChannels = new ArrayList<>(updatedChannels);
+                        renderLiveChannelRows();
+                        if (liveChannelButton != null) liveChannelButton.setVisibility(View.VISIBLE);
+                    }
+                    try {
+                        player.stop();
+                        player.setMediaItem(MediaItem.fromUri(recoveryLink.url));
+                        player.prepare();
+                        player.setPlayWhenReady(true);
+                        lastLivePositionMs = -1L;
+                        lastLiveProgressAt = SystemClock.elapsedRealtime();
+                        liveBufferingSince = 0L;
+                        liveNotPlayingSince = 0L;
+                        liveRecoveryInProgress = false;
+                    } catch (Exception failure) {
+                        liveRecoveryInProgress = false;
+                        attemptLiveRecovery("P003", failure.getClass().getSimpleName());
+                    }
+                });
+            });
+        };
+        handler.postDelayed(liveRecoveryRunnable, delay);
+    }
 
     private final Runnable skipWatcher = new Runnable() {
         @Override
@@ -114,12 +292,14 @@ public final class PlayerActivity extends Activity {
                 .putExtra("providerName", source.providerName)
                 .putExtra("series", source.series)
                 .putExtra("type", source.type)
+                .putExtra("sourceUrl", source.url)
                 .putExtra("baseUrl", source.baseUrl)
                 .putExtra("detailUrl", source.detailUrl)
                 .putExtra("detailFallbackUrl", source.detailFallbackUrl)
                 .putExtra("fields", source.fields.toString())
                 .putExtra("defaultSkipRanges", SkipRanges.formatText(source.defaultSkipRanges))
                 .putExtra("mediaId", item.id)
+                .putExtra("channelId", item.id)
                 .putExtra("mediaTitle", item.title)
                 .putExtra("poster", item.poster)
                 .putExtra("directUrl", item.directStreamUrl));
@@ -132,8 +312,8 @@ public final class PlayerActivity extends Activity {
         Intent intent = getIntent();
         try {
             source = new SourceConfig.Source(intent.getStringExtra("sourceId"),
-                    intent.getStringExtra("sourceName"), intent.getStringExtra("type"), "",
-                    intent.getStringExtra("baseUrl"), "", "", intent.getStringExtra("detailUrl"),
+                    intent.getStringExtra("sourceName"), intent.getStringExtra("type"),
+                    intent.getStringExtra("sourceUrl"), intent.getStringExtra("baseUrl"), "", "", intent.getStringExtra("detailUrl"),
                     "", "", intent.getStringExtra("detailFallbackUrl"),
                     new JSONObject(intent.getStringExtra("fields")),
                     SkipRanges.parseText(intent.getStringExtra("defaultSkipRanges")),
@@ -152,6 +332,11 @@ public final class PlayerActivity extends Activity {
         playerView = findViewById(R.id.playerView);
         pauseIndicator = findViewById(R.id.pauseIndicator);
         playerStatus = findViewById(R.id.playerStatus);
+        if (isLiveSource()) {
+            liveChannels = LiveChannelStore.get(source.id);
+            createLiveChannelDrawer();
+            if (liveChannels.isEmpty() && !source.url.isEmpty()) reloadLiveChannels();
+        }
         configureBottomControls();
         playerView.setOnClickListener(v -> {
             if (player != null) revealControls(false);
@@ -215,13 +400,18 @@ public final class PlayerActivity extends Activity {
         if (episodic || episodes.size() > 1) {
             addSelectionButton(R.string.choose_episode, Gravity.START, () -> showEpisodes(false));
         }
-        if (episodeIndex >= 0 && episodeIndex < episodes.size()
+        if (isLiveSource()) {
+            liveChannelButton = addSelectionButton(R.string.live_channels, Gravity.END, this::showLiveChannels);
+            if (liveChannelButton != null) {
+                liveChannelButton.setVisibility(liveChannels.isEmpty() ? View.GONE : View.VISIBLE);
+            }
+        } else if (episodeIndex >= 0 && episodeIndex < episodes.size()
                 && episodes.get(episodeIndex).size() > 1) {
             addSelectionButton(R.string.choose_stream, Gravity.END, this::showServers);
         }
     }
 
-    private void addSelectionButton(int labelId, int gravity, Runnable action) {
+    private View addSelectionButton(int labelId, int gravity, Runnable action) {
         TextView button = new TextView(this);
         button.setText(labelId);
         button.setTag("quick-selection");
@@ -237,6 +427,122 @@ public final class PlayerActivity extends Activity {
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, gravity | Gravity.CENTER_VERTICAL);
         bottomControls.addView(button, params);
+        return button;
+    }
+
+    private void createLiveChannelDrawer() {
+        FrameLayout content = findViewById(android.R.id.content);
+        liveChannelPanel = new FrameLayout(this);
+        liveChannelPanel.setVisibility(View.GONE);
+        liveChannelPanel.setFocusable(true);
+        liveChannelPanel.setBackgroundColor(0xE6121B2A);
+        int width = Math.round(360 * getResources().getDisplayMetrics().density);
+        FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
+                width, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START | Gravity.CENTER_VERTICAL);
+        panelParams.topMargin = Math.round(24 * getResources().getDisplayMetrics().density);
+        panelParams.bottomMargin = Math.round(24 * getResources().getDisplayMetrics().density);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        liveChannelRows = new LinearLayout(this);
+        liveChannelRows.setOrientation(LinearLayout.VERTICAL);
+        int padding = Math.round(18 * getResources().getDisplayMetrics().density);
+        liveChannelRows.setPadding(padding, padding, padding, padding);
+        scroll.addView(liveChannelRows, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        liveChannelPanel.addView(scroll, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        content.addView(liveChannelPanel, panelParams);
+        renderLiveChannelRows();
+    }
+
+    private void reloadLiveChannels() {
+        IO.execute(() -> {
+            try {
+                List<SourceConfig.MediaItem> fetched = SourceConfig.fetchItems(source, 1);
+                LiveChannelStore.put(source.id, fetched);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    liveChannels = new ArrayList<>(fetched);
+                    renderLiveChannelRows();
+                    if (liveChannelButton != null) liveChannelButton.setVisibility(
+                            liveChannels.isEmpty() ? View.GONE : View.VISIBLE);
+                });
+            } catch (Exception ignored) {
+                // Keep the current stream usable even if the channel list cannot be reloaded.
+            }
+        });
+    }
+
+    private void renderLiveChannelRows() {
+        if (liveChannelRows == null) return;
+        liveChannelRows.removeAllViews();
+        for (SourceConfig.MediaItem channel : liveChannels) {
+            TextView row = new TextView(this);
+            boolean active = item != null && item.id.equals(channel.id);
+            row.setText((active ? "▶  " : "") + channel.title);
+            row.setTextColor(0xFFFFFFFF);
+            row.setTextSize(17);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            int horizontal = Math.round(14 * getResources().getDisplayMetrics().density);
+            row.setPadding(horizontal, 0, horizontal, 0);
+            row.setMinHeight(Math.round(52 * getResources().getDisplayMetrics().density));
+            row.setFocusable(true);
+            row.setClickable(true);
+            row.setSingleLine(true);
+            row.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            row.setBackgroundColor(active ? 0xFF29445F : 0xFF1D2A3A);
+            row.setOnFocusChangeListener((view, focused) ->
+                    view.setBackgroundColor(focused ? 0xFF426B91 : active ? 0xFF29445F : 0xFF1D2A3A));
+            row.setOnClickListener(v -> selectLiveChannel(channel));
+            liveChannelRows.addView(row, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+    }
+
+    private void showLiveChannels() {
+        if (!isLiveSource() || liveChannelDrawerOpen || liveChannels.isEmpty()) return;
+        liveChannelDrawerOpen = true;
+        playerView.setControllerShowTimeoutMs(0);
+        playerView.showController();
+        liveChannelPanel.setVisibility(View.VISIBLE);
+        renderLiveChannelRows();
+        int selected = 0;
+        for (int i = 0; i < liveChannels.size(); i++) {
+            if (item != null && item.id.equals(liveChannels.get(i).id)) {
+                selected = i;
+                break;
+            }
+        }
+        final int focusIndex = selected;
+        liveChannelPanel.post(() -> {
+            if (!liveChannelDrawerOpen || liveChannelRows.getChildCount() == 0) return;
+            View row = liveChannelRows.getChildAt(Math.min(focusIndex, liveChannelRows.getChildCount() - 1));
+            row.requestFocus();
+            row.requestRectangleOnScreen(new android.graphics.Rect(0, 0, row.getWidth(), row.getHeight()), false);
+        });
+    }
+
+    private void closeLiveChannels() {
+        if (!liveChannelDrawerOpen) return;
+        liveChannelDrawerOpen = false;
+        liveChannelPanel.setVisibility(View.GONE);
+        playerView.setControllerShowTimeoutMs(5_000);
+        if (controlsVisible() && liveChannelButton != null) liveChannelButton.requestFocus();
+        else playerView.requestFocus();
+    }
+
+    private void selectLiveChannel(SourceConfig.MediaItem channel) {
+        if (channel == null || (item != null && item.id.equals(channel.id))) {
+            closeLiveChannels();
+            return;
+        }
+        item = channel;
+        renderLiveChannelRows();
+        closeLiveChannels();
+        startLink(new SourceConfig.StreamLink(channel.title, channel.directStreamUrl), 0L, true);
+        playerView.showController();
+        if (liveChannelButton != null) liveChannelButton.requestFocus();
     }
 
     private void revealControls(boolean focusLast) {
@@ -367,6 +673,20 @@ public final class PlayerActivity extends Activity {
             return;
         }
         currentLink = link;
+        if (isLiveSource()) {
+            livePlaybackGeneration++;
+            handler.removeCallbacks(liveWatchdog);
+            if (liveRecoveryRunnable != null) handler.removeCallbacks(liveRecoveryRunnable);
+            liveRecoveryRunnable = null;
+            // Re-arm player-owned timers after invalidating any retry from the previous channel.
+            liveWatchdogStarted = false;
+            liveRecoveryCount = 0;
+            liveRecoveryInProgress = false;
+            liveRecoveryExhausted = false;
+            liveBufferingSince = 0L;
+            liveNotPlayingSince = 0L;
+            liveRecoveryStartedAt = 0L;
+        }
         savedPosition = position;
         completed = false;
         playbackReady = false;
@@ -381,11 +701,38 @@ public final class PlayerActivity extends Activity {
             playerView.setPlayer(player);
             player.addListener(new Player.Listener() {
                 @Override public void onPlaybackStateChanged(int state) {
-                    if (state == Player.STATE_READY) playbackReady = true;
+                    if (state == Player.STATE_READY) {
+                        playbackReady = true;
+                        if (isLiveSource() && player != null && player.getPlayWhenReady()) {
+                            lastLivePositionMs = player.getCurrentPosition();
+                            lastLiveProgressAt = SystemClock.elapsedRealtime();
+                        }
+                    }
                     if (state == Player.STATE_ENDED) finishPlayback();
                     updatePauseIndicator();
                 }
                 @Override public void onPlayWhenReadyChanged(boolean ready, int reason) {
+                    if (isLiveSource()) {
+                        if (ready) {
+                            liveNotPlayingSince = 0L;
+                            lastLivePositionMs = player == null ? -1L : player.getCurrentPosition();
+                            lastLiveProgressAt = SystemClock.elapsedRealtime();
+                            startLiveWatchdog();
+                        } else {
+                            // Cancel a pending recovery when the user pauses. Resuming later
+                            // must not trigger a stale retry that was queued before the pause.
+                            if (liveRecoveryRunnable != null || liveRecoveryInProgress) {
+                                if (liveRecoveryRunnable != null) handler.removeCallbacks(liveRecoveryRunnable);
+                                liveRecoveryRunnable = null;
+                                // Also invalidate an M3U refresh already running on the IO executor.
+                                livePlaybackGeneration++;
+                            }
+                            liveRecoveryInProgress = false;
+                            liveRecoveryCount = 0;
+                            liveNotPlayingSince = 0L;
+                            liveBufferingSince = 0L;
+                        }
+                    }
                     updatePauseIndicator();
                 }
                 @Override public void onPositionDiscontinuity(Player.PositionInfo oldPosition,
@@ -399,7 +746,17 @@ public final class PlayerActivity extends Activity {
                     }
                 }
                 @Override public void onPlayerError(PlaybackException error) {
-                    showPlaybackError();
+                    if (isLiveSource()) {
+                        String name = PlaybackException.getErrorCodeName(error.errorCode);
+                        String code = name != null && (name.contains("NETWORK") || name.contains("TIMEOUT"))
+                                ? "P003" : name != null && name.contains("HTTP") ? "P004" : "P007";
+                        attemptLiveRecovery(code, name == null ? "Media3 playback error" : name);
+                    } else {
+                        PlaybackErrorLog.add(PlayerActivity.this, "P007",
+                                item == null ? "Nội dung không rõ" : item.title,
+                                PlaybackException.getErrorCodeName(error.errorCode), 0, "Lỗi phát VOD");
+                        showPlaybackError();
+                    }
                 }
             });
             handler.removeCallbacks(skipWatcher);
@@ -408,6 +765,7 @@ public final class PlayerActivity extends Activity {
         player.setMediaItem(MediaItem.fromUri(link.url), position);
         player.prepare();
         player.setPlayWhenReady(autoplay);
+        if (isLiveSource() && autoplay) startLiveWatchdog();
         updatePauseIndicator();
     }
 
@@ -484,6 +842,10 @@ public final class PlayerActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (liveChannelDrawerOpen) {
+            closeLiveChannels();
+            return;
+        }
         if (cancelNextEpisode()) return;
         long now = SystemClock.elapsedRealtime();
         if (now < backDeadline) {
@@ -499,10 +861,25 @@ public final class PlayerActivity extends Activity {
         int code = event.getKeyCode();
         if (event.getAction() == KeyEvent.ACTION_DOWN && code != KeyEvent.KEYCODE_BACK) backDeadline = 0;
         boolean select = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER;
+        if (liveChannelDrawerOpen) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_LEFT) {
+                closeLiveChannels();
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
+                    || select || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_BACK) {
+                return super.dispatchKeyEvent(event);
+            }
+        }
+        if (playerDialog != null) return super.dispatchKeyEvent(event);
         if (player != null && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)) {
             if (!controlsVisible()) {
                 if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-                    revealControls(code == KeyEvent.KEYCODE_DPAD_DOWN);
+                    if (code == KeyEvent.KEYCODE_DPAD_UP && isLiveSource() && !liveChannels.isEmpty()) {
+                        showLiveChannels();
+                    } else {
+                        revealControls(code == KeyEvent.KEYCODE_DPAD_DOWN);
+                    }
                 }
                 return true;
             }
@@ -753,7 +1130,8 @@ public final class PlayerActivity extends Activity {
     private void showPlaybackError() {
         if (playerDialog != null || isFinishing()) return;
         playerStatus.setVisibility(View.GONE);
-        boolean alternatives = currentLink != null && episodes.get(episodeIndex).size() > 1;
+        boolean hasEpisodeGroup = episodeIndex >= 0 && episodeIndex < episodes.size();
+        boolean alternatives = currentLink != null && hasEpisodeGroup && episodes.get(episodeIndex).size() > 1;
         boolean episodeChoice = episodes.size() > 1;
         List<CharSequence> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
@@ -801,6 +1179,13 @@ public final class PlayerActivity extends Activity {
     protected void onStop() {
         super.onStop();
         started = false;
+        liveWatchdogStarted = false;
+        liveRecoveryInProgress = false;
+        liveNotPlayingSince = 0L;
+        livePlaybackGeneration++;
+        if (liveRecoveryRunnable != null) handler.removeCallbacks(liveRecoveryRunnable);
+        liveRecoveryRunnable = null;
+        handler.removeCallbacks(liveWatchdog);
         clearNextEpisode();
         handler.removeCallbacksAndMessages(null);
         if (player != null) {
