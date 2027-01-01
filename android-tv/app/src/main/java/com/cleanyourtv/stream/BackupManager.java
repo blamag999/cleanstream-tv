@@ -206,10 +206,7 @@ final class BackupManager {
     }
 
     static boolean supportsRestore(String apkName) {
-        if (apkName == null) return false;
-        java.util.regex.Matcher matcher = java.util.regex.Pattern
-                .compile("-c([0-9]+)(?:\\.pinned)?\\.apk$").matcher(apkName);
-        return matcher.find() && Integer.parseInt(matcher.group(1)) >= 15;
+        return apkVersionCode(apkName) >= 15L;
     }
 
 
