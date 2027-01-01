@@ -2,7 +2,7 @@
 
 Quầy Phim là dự án gồm ứng dụng Android TV và Stremio addon, dùng cấu hình nguồn nội dung tập trung trong `sources.json`.
 
-> **Trạng thái hiện tại:** nhánh `main`, Android TV **v1.7.2** (versionCode `13`). Nhánh này lấy giao diện v1.6.0 làm baseline phục hồi và giữ các cập nhật điều khiển D-pad của player. APK của commit hiện tại chưa được xác nhận build thành công và kiểm thử hoàn chỉnh trên thiết bị sau các thay đổi mới nhất.
+> **Trạng thái hiện tại:** nhánh sửa lỗi `fix/version-display-sidebar-dpad`, Android TV **v1.7.3** (versionCode `14`). Nhánh này lấy giao diện v1.6.0 làm baseline phục hồi và giữ các cập nhật điều khiển D-pad của player. Bao gồm hiển thị phiên bản đang cài, sửa điều hướng D-pad thanh bên và sửa chọn asset APK cho cập nhật trong app. Chưa chạy build/release; cần kiểm tra APK thực tế sau khi phát hành.
 
 ## Thành phần dự án
 
@@ -19,10 +19,10 @@ Quầy Phim là dự án gồm ứng dụng Android TV và Stremio addon, dùng 
 
 Nguồn bên ngoài có thể thay đổi API, đường dẫn hoặc chính sách truy cập. Việc có cấu hình trong repository không bảo đảm nguồn luôn trực tuyến hoặc mọi nội dung đều phát được. Chỉ cấu hình và sử dụng nguồn mà bạn có quyền truy cập.
 
-## Android TV — v1.7.2
+## Android TV — v1.7.3
 
 - Baseline giao diện phục hồi từ tag `v1.6.0`; các thay đổi giao diện được giới hạn theo tài liệu `TV_UI_V16_RESTORE.md`.
-- Khi thanh điều khiển player đang ẩn: LEFT/RIGHT tua lùi/tiến 10 giây; OK/ENTER phát hoặc tạm dừng; UP/DOWN hiện thanh điều khiển và chuyển focus.
+- Cài đặt có mục **Phiên bản đang dùng** để xem `versionName` và `versionCode` của APK hiện tại. OTA chọn APK theo asset versioned của release và vẫn hỗ trợ tên APK cũ.\n- UP/DOWN trong thanh bên chỉ di chuyển giữa các mục; ở hai đầu danh sách không nhảy sang vùng nội dung. LEFT/RIGHT mới chuyển vùng focus.\n- Khi thanh điều khiển player đang ẩn: LEFT/RIGHT tua lùi/tiến 10 giây; OK/ENTER phát hoặc tạm dừng; UP/DOWN hiện thanh điều khiển và chuyển focus.
 - Khi thanh điều khiển đang hiện, D-pad được chuyển cho cơ chế focus của Media3.
 - Có nút **Chọn tập** khi nội dung có nhiều tập và **Chọn nguồn** khi tập đang chọn có nhiều luồng.
 - Thanh điều khiển tự ẩn theo timeout hiện tại 5 giây.
@@ -78,16 +78,16 @@ Quy trình phát hành hiện tại là **thủ công**, không tự chạy khi 
 
 1. Mở [GitHub Actions — Build Android TV APK](https://github.com/blamag999/cleanstream-tv/actions/workflows/android-tv-release.yml).
 2. Chọn nhánh `main`.
-3. Chọn **Run workflow**, nhập phiên bản `1.7.2`.
+3. Chọn **Run workflow**, nhập phiên bản `1.7.3`.
 4. Workflow build APK, sau đó kiểm tra package `com.cleanyourtv.stream`, `versionName` và SHA-256 của chứng thư ký đã cấu hình.
-5. Nếu toàn bộ bước thành công và tag chưa tồn tại, workflow tạo GitHub Release `v1.7.2` và đính kèm APK.
+5. Nếu toàn bộ bước thành công và tag chưa tồn tại, workflow tạo GitHub Release `v1.7.3` và đính kèm APK.
 
 Tên APK phát hành:
 
 ```text
-QuayPhim-TV-v1.7.2.apk
+QuayPhim-TV-v1.7.3.apk
 ```
 
-Workflow cũng lưu một artifact Actions tên `QuayPhim-TV-v1.7.2` trong 30 ngày. Nếu tag phiên bản đã tồn tại, workflow sẽ dừng để tránh ghi đè release cũ. Việc tăng `versionName`, `versionCode` và cập nhật điều kiện kiểm tra phiên bản trong workflow phải được thực hiện đồng bộ trước lần phát hành tiếp theo.
+Workflow cũng lưu một artifact Actions tên `QuayPhim-TV-v1.7.3` trong 30 ngày. Nếu tag phiên bản đã tồn tại, workflow sẽ dừng để tránh ghi đè release cũ. Việc tăng `versionName`, `versionCode` và cập nhật điều kiện kiểm tra phiên bản trong workflow phải được thực hiện đồng bộ trước lần phát hành tiếp theo.
 
 **Không có release mới chỉ vì cập nhật README hoặc push code.** Chỉ phát hành khi chủ động chạy workflow thủ công.
