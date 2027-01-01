@@ -368,28 +368,34 @@ final class BackupManager {
         Uri file = DocumentsContract.createDocument(context.getContentResolver(), parent,
                 "application/vnd.android.package-archive", name);
         if (file == null) throw new IOException("Không tạo được file APK dự phòng");
-        long total = 0L;
-        try (InputStream in = new FileInputStream(sourcePath);
-             OutputStream out = context.getContentResolver().openOutputStream(file, "w")) {
-            if (out == null) throw new IOException("Không ghi được APK dự phòng");
-            byte[] buffer = new byte[16 * 1024];
-            int count;
-            while ((count = in.read(buffer)) != -1) {
-                total += count;
-                if (total > 128L * 1024L * 1024L) throw new IOException("APK vượt giới hạn dung lượng");
-                out.write(buffer, 0, count);
+        try {
+            long total = 0L;
+            try (InputStream in = new FileInputStream(sourcePath);
+                 OutputStream out = context.getContentResolver().openOutputStream(file, "w")) {
+                if (out == null) throw new IOException("Không ghi được APK dự phòng");
+                byte[] buffer = new byte[16 * 1024];
+                int count;
+                while ((count = in.read(buffer)) != -1) {
+                    total += count;
+                    if (total > 128L * 1024L * 1024L) throw new IOException("APK vượt giới hạn dung lượng");
+                    out.write(buffer, 0, count);
+                }
+                out.flush();
             }
-            out.flush();
+            if (total == 0L) throw new IOException("APK hiện tại rỗng");
+            long verified = 0L;
+            try (InputStream check = context.getContentResolver().openInputStream(file)) {
+                if (check == null) throw new IOException("Không xác minh được APK dự phòng");
+                byte[] buffer = new byte[16 * 1024];
+                int count;
+                while ((count = check.read(buffer)) != -1) verified += count;
+            }
+            if (verified != total) throw new IOException("APK dự phòng không đầy đủ");
+        } catch (Exception error) {
+            try { DocumentsContract.deleteDocument(context.getContentResolver(), file); }
+            catch (Exception ignored) {}
+            throw error;
         }
-        if (total == 0L) throw new IOException("APK hiện tại rỗng");
-        long verified = 0L;
-        try (InputStream check = context.getContentResolver().openInputStream(file)) {
-            if (check == null) throw new IOException("Không xác minh được APK dự phòng");
-            byte[] buffer = new byte[16 * 1024];
-            int count;
-            while ((count = check.read(buffer)) != -1) verified += count;
-        }
-        if (verified != total) throw new IOException("APK dự phòng không đầy đủ");
     }
 
     private static Uri writeDocument(Context context, Uri tree, String name, String mime, byte[] bytes)
