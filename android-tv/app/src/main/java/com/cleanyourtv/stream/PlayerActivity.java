@@ -89,6 +89,7 @@ public final class PlayerActivity extends Activity {
     private int liveRecoveryCount;
     private boolean liveRecoveryInProgress;
     private boolean liveWatchdogStarted;
+    private Runnable liveRecoveryRunnable;
     // Invalidates delayed retries whenever the user changes channel or playback is restarted.
     private int livePlaybackGeneration;
 
@@ -168,7 +169,8 @@ public final class PlayerActivity extends Activity {
         PlaybackErrorLog.add(this, code, item == null ? "Kênh TV" : item.title,
                 detail, attempt, "Thử khôi phục sau " + (delay / 1000L) + " giây");
         showBanner("Tín hiệu bị gián đoạn · Đang khôi phục " + attempt + "/" + MAX_LIVE_RECOVERIES, delay);
-        handler.postDelayed(() -> {
+        liveRecoveryRunnable = () -> {
+            liveRecoveryRunnable = null;
             // A delayed retry must never restart a different channel or override a user pause.
             if (expectedGeneration != livePlaybackGeneration || expectedLink != currentLink) return;
             if (!started || player == null || isFinishing() || !player.getPlayWhenReady()) {
@@ -189,7 +191,8 @@ public final class PlayerActivity extends Activity {
                 liveRecoveryInProgress = false;
                 attemptLiveRecovery("P003", failure.getClass().getSimpleName());
             }
-        }, delay);
+        };
+        handler.postDelayed(liveRecoveryRunnable, delay);
     }
 
     private final Runnable skipWatcher = new Runnable() {
@@ -619,6 +622,8 @@ public final class PlayerActivity extends Activity {
         if (isLiveSource()) {
             livePlaybackGeneration++;
             handler.removeCallbacks(liveWatchdog);
+            if (liveRecoveryRunnable != null) handler.removeCallbacks(liveRecoveryRunnable);
+            liveRecoveryRunnable = null;
             // Re-arm player-owned timers after invalidating any retry from the previous channel.
             liveWatchdogStarted = false;
             liveRecoveryCount = 0;
@@ -659,7 +664,13 @@ public final class PlayerActivity extends Activity {
                             lastLiveProgressAt = SystemClock.elapsedRealtime();
                             startLiveWatchdog();
                         } else {
-                            // A deliberate user pause is not a stalled-stream condition.
+                            // Cancel a pending recovery when the user pauses. Resuming later
+                            // must not trigger a stale retry that was queued before the pause.
+                            if (liveRecoveryRunnable != null) {
+                                handler.removeCallbacks(liveRecoveryRunnable);
+                                liveRecoveryRunnable = null;
+                            }
+                            liveRecoveryInProgress = false;
                             liveNotPlayingSince = 0L;
                             liveBufferingSince = 0L;
                         }
