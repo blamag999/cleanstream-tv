@@ -87,6 +87,7 @@ public final class MainActivity extends Activity {
     private View sidebarScroll;
     private View contentColumn;
     private View btnConfig;
+    private TextView homeVersion;
     private RecyclerView grid;
     private MediaAdapter adapter;
     private LinearLayout sidebar;
@@ -134,6 +135,8 @@ public final class MainActivity extends Activity {
         sidebarScroll = findViewById(R.id.sidebarScroll);
         contentColumn = findViewById(R.id.contentColumn);
         btnConfig = findViewById(R.id.btnConfig);
+        homeVersion = findViewById(R.id.homeVersion);
+        updateHomeVersion();
         sidebar = findViewById(R.id.categorySidebar);
         grid = findViewById(R.id.grid);
 
@@ -855,6 +858,17 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void updateHomeVersion() {
+        try {
+            android.content.pm.PackageInfo info =
+                    getPackageManager().getPackageInfo(getPackageName(), 0);
+            String versionName = info.versionName == null ? "—" : info.versionName;
+            homeVersion.setText("v" + versionName);
+        } catch (Exception ignored) {
+            homeVersion.setText("");
+        }
+    }
+
     private void showSettings() {
         TvMenu.show(this, R.string.btn_config, new CharSequence[] {
                 getString(R.string.movie_sources_settings),
@@ -1100,7 +1114,11 @@ public final class MainActivity extends Activity {
             if (focused != null && focused.getParent() == sidebar) {
                 int index = sidebar.indexOfChild(focused);
                 if (code == KeyEvent.KEYCODE_DPAD_UP) {
-                    if (index > 0) sidebar.getChildAt(index - 1).requestFocus();
+                    if (index > 0) {
+                        sidebar.getChildAt(index - 1).requestFocus();
+                    } else if (index == 0) {
+                        btnConfig.requestFocus();
+                    }
                     return true;
                 }
                 if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
