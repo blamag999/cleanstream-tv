@@ -973,6 +973,14 @@ public final class PlayerActivity extends Activity {
             return;
         }
         if (cancelNextEpisode()) return;
+        // Back first dismisses the visible player controls. Exiting still requires
+        // the existing two-press confirmation after the controls are hidden.
+        if (controlsVisible()) {
+            backDeadline = 0L;
+            playerView.hideController();
+            playerView.requestFocus();
+            return;
+        }
         long now = SystemClock.elapsedRealtime();
         if (now < backDeadline) {
             finish();
