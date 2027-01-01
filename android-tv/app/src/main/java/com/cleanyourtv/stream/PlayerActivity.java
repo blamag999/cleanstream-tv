@@ -685,7 +685,7 @@ public final class PlayerActivity extends Activity {
                     } else {
                         PlaybackErrorLog.add(PlayerActivity.this, "P007",
                                 item == null ? "Nội dung không rõ" : item.title,
-                                error.getErrorCodeName(), 0, "Lỗi phát VOD");
+                                PlaybackException.getErrorCodeName(error.errorCode), 0, "Lỗi phát VOD");
                         showPlaybackError();
                     }
                 }
