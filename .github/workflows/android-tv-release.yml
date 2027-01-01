@@ -13,11 +13,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-tv-release
+  group: android-tv-apk-build
   cancel-in-progress: false
 
 jobs:
-  release:
+  build-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
