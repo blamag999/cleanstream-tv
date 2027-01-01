@@ -2,7 +2,7 @@
 
 Quầy Phim là dự án gồm ứng dụng Android TV và Stremio addon, dùng cấu hình nguồn nội dung tập trung trong `sources.json`.
 
-> **Trạng thái hiện tại:** nhánh `main`, Android TV **v1.7.2** (versionCode `12`). Nhánh này lấy giao diện v1.6.0 làm baseline phục hồi và giữ các cập nhật điều khiển D-pad của player. APK của commit hiện tại chưa được xác nhận build thành công và kiểm thử hoàn chỉnh trên thiết bị sau các thay đổi mới nhất.
+> **Trạng thái hiện tại:** nhánh `main`, Android TV **v1.7.2** (versionCode `13`). Nhánh này lấy giao diện v1.6.0 làm baseline phục hồi và giữ các cập nhật điều khiển D-pad của player. APK của commit hiện tại chưa được xác nhận build thành công và kiểm thử hoàn chỉnh trên thiết bị sau các thay đổi mới nhất.
 
 ## Thành phần dự án
 
