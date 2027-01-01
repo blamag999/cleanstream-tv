@@ -2,8 +2,8 @@
 
 ## Baseline
 - Bắt đầu từ tag `v1.6.0`; không mang các tính năng hoặc thay đổi của `v1.7.0` sang nhánh phục hồi.
-- Nhánh làm việc: `restore-v1.6-ui-fix`.
-- Giữ nguyên logic nguồn phát, phân trang, tìm kiếm và lịch sử xem; các điều khiển player chỉ được thay đổi theo tài liệu D-pad v1.7.2.
+- Nhánh chính: `main`.
+- Giữ nguyên logic nguồn phát, phân trang, tìm kiếm và lịch sử xem; các điều khiển player được giữ từ nhánh phục hồi.
 
 ## Yêu cầu giao diện
 1. Nút **Cài đặt** nằm cố định ở đầu sidebar trái; danh sách danh mục cuộn độc lập bên dưới.
@@ -24,7 +24,7 @@
 Không tuyên bố UI đã đạt nếu chưa build và chạy thử trên Android TV/emulator. Không tạo release hoặc cập nhật tag ổn định khi chưa có yêu cầu riêng.
 
 
-## Bổ sung v1.7.2 — Player Android TV
+## Bổ sung v1.7.3 — Player Android TV
 - Khi thanh điều khiển ẩn: LEFT/RIGHT tua lùi/tiến 10 giây; OK/ENTER phát/tạm dừng; UP hiện thanh và focus nút phát/tạm dừng; DOWN hiện thanh và focus điều khiển cuối.
 - Khi thanh điều khiển hiện: phím điều hướng được chuyển cho hệ thống focus của Media3; OK kích hoạt nút đang focus. Không dùng DOWN để mở danh sách tập.
 - Nút **Chọn tập** và **Chọn nguồn** được đưa ra thanh điều khiển riêng, chỉ hiện khi có nhiều lựa chọn tương ứng. Các mục vẫn giữ trong menu cài đặt phát để tương thích.
