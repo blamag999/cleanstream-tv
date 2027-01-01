@@ -17,7 +17,7 @@
 - Sidebar và lưới nội dung nhớ focus độc lập: lần đầu chuyển sang lưới focus phim đầu tiên; các lần sau khôi phục đúng phim và đúng mục sidebar trước đó.
 - VOD: nhấn UP khi player ẩn mở danh sách tập nếu nội dung có nhiều tập.
 - Player tự ẩn thanh điều khiển sau 5 giây; Back khi thanh đang hiện chỉ ẩn thanh. Khi thanh đã ẩn, nhấn Back hai lần trong 2 giây để thoát.
-- Watchdog IPTV: lần tải đầu chờ tối đa 60 giây; sau khi phát thành công, buffering/đứng hình quá 5 giây mới khôi phục. Mỗi lần thử lại chờ 10 giây; ghi nhật ký lỗi.
+- Watchdog IPTV: lần tải đầu chờ tối đa 60 giây; sau mỗi lần tải lại cho luồng tối đa 30 giây để buffer. Chỉ giám sát đứng hình sau khi phát ổn định 30 giây; khi đã ổn định, vị trí phát đứng quá 5 giây mới khôi phục. Mỗi lần thử lại chờ 10 giây, tối đa 3 lần. Lỗi mạng thử lại URL hiện tại; lỗi HTTP/stall làm mới M3U để lấy URL mới; HLS BehindLiveWindow đồng bộ lại vị trí live thay vì đổi URL.
 - Cập nhật OTA xác minh package, version và chữ ký trước khi cài.
 
 ## Phát triển và phát hành
