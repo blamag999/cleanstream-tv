@@ -46,6 +46,15 @@ Không tuyên bố UI đã đạt nếu chưa build và chạy thử trên Andro
 - Các lần chạy #12 và #13 dừng ở bước kiểm tra đầu vào/nhánh, không phải kết quả build Java. Cần chạy workflow xác minh build riêng để xác nhận bản mã hiện tại.
 
 
+## v1.7.6 — Danh sách và chuyển kênh IPTV trong player
+- Danh sách M3U được cache trong bộ nhớ tiến trình theo `sourceId`; Player chỉ nhận ID nguồn/kênh, không truyền toàn bộ playlist qua Intent.
+- Khi danh mục M3U đã tải ở màn hình chính, Player dùng ngay playlist cache. Nếu tiến trình Android được tạo lại và cache trống, Player tải lại playlist từ URL nguồn M3U.
+- Thêm nút **Danh sách kênh** trên thanh điều khiển khi phát M3U. Nhấn UP khi thanh điều khiển đang ẩn cũng mở danh sách; UP/DOWN khi thanh điều khiển đang hiện vẫn dành cho điều hướng focus của player.
+- Panel danh sách nằm bên trái, video tiếp tục phát phía sau; kênh hiện tại được đánh dấu. UP/DOWN duyệt, OK chọn, BACK/LEFT đóng. Di chuyển focus không tự chuyển kênh.
+- Chọn kênh mới phát luồng đó ngay trong Player; không quay về màn hình danh mục.
+- Cần kiểm thử trên Android TV: danh sách lớn, logo/tiêu đề dài, UP/DOWN, OK, BACK/LEFT, mở từ nút khi controls hiện, mở bằng UP khi controls ẩn, chuyển kênh nhiều lần, mất tiến trình và tải lại playlist, nguồn M3U lỗi/mất mạng.
+- Phiên bản mã nguồn: versionName 1.7.6, versionCode 17. Chưa xác minh build hoặc hành vi runtime.
+
 ## v1.7.5 — Khôi phục luồng TV và nhật ký lỗi
 - Chỉ áp dụng watchdog cho nguồn M3U/live TV; không thay đổi cơ chế phát phim VOD.
 - Kiểm tra mỗi 2 giây. Ghi nhận đứng hình khi player báo đang phát nhưng vị trí phát không tiến triển trong 20 giây; buffering liên tục 30 giây được ghi nhận riêng.
