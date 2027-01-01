@@ -4,23 +4,22 @@
 
 ## Bản phát hành
 - Stable mới nhất: **v1.7.3**, versionCode **14**.
-- Nhánh này tạo mã nguồn cho APK recovery v1.7.3, không thay đổi tag hoặc APK release gốc.
-- APK recovery giữ package, versionName và versionCode của v1.7.3; bổ sung trình nhập backup JSON được tạo từ v1.7.4.
+- Bản đang chuẩn bị: **v1.7.3.1**, versionCode **15**; bổ sung nhập dữ liệu backup để phục hồi sau khi cài lại ứng dụng.
+- Không thay thế tag hoặc APK release gốc v1.7.3.
 
 ## Android TV
 - Duyệt danh mục phim/TV, tìm kiếm, lịch sử xem và tiếp tục phát.
 - Player Media3/ExoPlayer hỗ trợ phim, tập phim, nhiều luồng và điều khiển D-pad.
 - Nguồn nội dung được cấu hình trong `sources.json`, gồm M3U và JSON API.
-- Recovery entry nằm trong Cài đặt, cho phép chọn backup JSON, kiểm tra package/schema và phục hồi cài đặt, lịch sử xem/tiến độ cùng nhật ký lỗi.
-- Phục hồi thay thế cài đặt và lịch sử hiện tại. Sau khi hoàn tất, đóng và mở lại ứng dụng.
+- Mục Recovery trong Cài đặt cho phép chọn backup JSON, kiểm tra package/schema và phục hồi cài đặt, lịch sử xem cùng nhật ký phát lại.
+- Quá trình phục hồi thay thế dữ liệu cài đặt/lịch sử hiện tại; đóng và mở lại ứng dụng sau khi hoàn tất.
 
-## Quy trình
-- Cài APK recovery sau khi gỡ bản versionCode cao hơn; không thể cài đè downgrade.
-- Dùng đúng APK ký bằng cùng signing identity của bản phát hành chính thức.
-- Chưa xác minh build hoặc phục hồi trên thiết bị; không coi nhánh này là APK sẵn sàng sử dụng.
-- Không thay thế hoặc xóa APK gốc v1.7.3 trên GitHub Release.
+## Cài đặt và cập nhật
+- v1.7.3.1 dùng cùng applicationId và versionCode tăng từ 14 lên 15 để hỗ trợ cập nhật OTA từ v1.7.3.
+- APK phải được ký bằng đúng signing identity của bản phát hành chính thức; APK debug không tương thích cập nhật chính thức.
+- Chức năng nhập backup cần được kiểm tra với file backup thực tế trước khi phát hành.
 
 ## Quy tắc repository
-- README luôn dưới 100 dòng; HANDOFF.md tối đa 80 dòng và được ghi đè sau mỗi lượt làm việc.
-- Thay đổi chức năng phải tăng versionName/versionCode, ngoại trừ nhánh recovery tương thích cố ý giữ nguyên 1.7.3/14.
-- Không dùng GitHub Actions để verify. Không phát hành, merge hoặc thay tag nếu chưa được yêu cầu.
+- README dưới 100 dòng; HANDOFF.md tối đa 80 dòng và được ghi đè sau mỗi lượt làm việc.
+- Không dùng GitHub Actions để verify. Chỉ dùng workflow phát hành khi được yêu cầu rõ ràng.
+- Không merge, phát hành hoặc thay tag nếu chưa được duyệt.
