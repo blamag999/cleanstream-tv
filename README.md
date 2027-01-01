@@ -15,7 +15,7 @@ Quầy Phim là dự án gồm ứng dụng Android TV và Stremio addon, dùng 
 
 ## Nguồn nội dung
 
-`sources.json` hiện khai báo các nguồn M3U và JSON API, gồm các nhóm KKPhim, NguonC và Phim4K. Cấu hình hỗ trợ phân loại nội dung, ánh xạ trường dữ liệu, URL dự phòng ở những nguồn đã khai báo và thiết lập lọc quảng cáo HLS.
+`sources.json` khai báo các nguồn nội dung theo định dạng M3U và JSON API. Cấu hình hỗ trợ phân loại nội dung, ánh xạ trường dữ liệu, URL dự phòng ở những nguồn đã khai báo và thiết lập lọc quảng cáo HLS.
 
 Nguồn bên ngoài có thể thay đổi API, đường dẫn hoặc chính sách truy cập. Việc có cấu hình trong repository không bảo đảm nguồn luôn trực tuyến hoặc mọi nội dung đều phát được. Chỉ cấu hình và sử dụng nguồn mà bạn có quyền truy cập.
 
