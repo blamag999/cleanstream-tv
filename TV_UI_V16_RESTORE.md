@@ -44,3 +44,13 @@ Không tuyên bố UI đã đạt nếu chưa build và chạy thử trên Andro
 - Giữ `versionName 1.7.2` để không đổi nhãn phiên bản; tăng `versionCode` từ 12 lên 13 để Android chấp nhận cài OTA.
 - Lỗi biên dịch ở lần chạy #11 là lời gọi `revealControls()` thiếu tham số. Mã hiện tại dùng `revealControls(false)`.
 - Các lần chạy #12 và #13 dừng ở bước kiểm tra đầu vào/nhánh, không phải kết quả build Java. Cần chạy workflow xác minh build riêng để xác nhận bản mã hiện tại.
+
+
+## v1.7.5 — Khôi phục luồng TV và nhật ký lỗi
+- Chỉ áp dụng watchdog cho nguồn M3U/live TV; không thay đổi cơ chế phát phim VOD.
+- Kiểm tra mỗi 2 giây. Ghi nhận đứng hình khi player báo đang phát nhưng vị trí phát không tiến triển trong 20 giây; buffering liên tục 30 giây được ghi nhận riêng.
+- Tự tải lại luồng hiện tại tối đa 3 lần, với khoảng chờ 3 / 6 / 10 giây. Khi phát ổn định trở lại, bộ đếm phục hồi được đặt lại sau 30 giây tiến triển liên tục.
+- Mã lỗi: P001 đứng hình; P002 buffering kéo dài; P003 lỗi mạng; P004 lỗi HTTP/nguồn từ chối; P006 hết lượt tự khôi phục; P007 lỗi Media3/giải mã. Mã chỉ phản ánh tín hiệu chẩn đoán quan sát được, không khẳng định nguyên nhân thuộc ứng dụng hay máy chủ.
+- Nhật ký lưu tối đa 200 mục trong SharedPreferences; có thể xem và xóa trong Cài đặt. Không lưu URL luồng hoặc thông tin xác thực.
+- Cần kiểm tra trên thiết bị thật: stream hoạt động bình thường trên 30 phút, ngắt mạng tạm thời, máy chủ không phản hồi, buffering kéo dài, phục hồi thành công/thất bại và vòng đời pause/resume.
+- Phiên bản mã nguồn: versionName 1.7.5, versionCode 16. Chưa xác minh build hoặc hành vi runtime.
