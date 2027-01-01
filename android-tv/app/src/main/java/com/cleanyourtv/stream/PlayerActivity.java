@@ -48,6 +48,8 @@ public final class PlayerActivity extends Activity {
     private static final long LIVE_STALL_TIMEOUT_MS = 5_000L;
     private static final long LIVE_INITIAL_BUFFER_TIMEOUT_MS = 60_000L;
     private static final long LIVE_REBUFFER_TIMEOUT_MS = 5_000L;
+    private static final long LIVE_RELOAD_BUFFER_TIMEOUT_MS = 30_000L;
+    private static final long LIVE_STABLE_BEFORE_WATCHDOG_MS = 30_000L;
     private static final int MAX_LIVE_RECOVERIES = 3;
     private static final long LIVE_RETRY_DELAY_MS = 10_000L;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -90,6 +92,8 @@ public final class PlayerActivity extends Activity {
     private long liveBufferingSince;
     private long liveNotPlayingSince;
     private long liveRecoveryStartedAt;
+    private long liveRecoveryBufferGraceUntil;
+    private long liveStableSince;
     private int liveRecoveryCount;
     private boolean liveRecoveryInProgress;
     private boolean liveRecoveryExhausted;
@@ -110,17 +114,28 @@ public final class PlayerActivity extends Activity {
             int state = player.getPlaybackState();
             if (state == Player.STATE_BUFFERING) {
                 if (liveBufferingSince == 0L) liveBufferingSince = now;
-                long bufferingTimeout = liveHasReachedReady
-                        ? LIVE_REBUFFER_TIMEOUT_MS : LIVE_INITIAL_BUFFER_TIMEOUT_MS;
-                if (now - liveBufferingSince >= bufferingTimeout) {
-                    attemptLiveRecovery("P002", liveHasReachedReady
-                            ? "Buffering sau khi phát kéo dài quá 5 giây"
-                            : "Lần tải kênh đầu tiên kéo dài quá 60 giây");
+                if (liveHasReachedReady && liveRecoveryBufferGraceUntil > 0L
+                        && now < liveRecoveryBufferGraceUntil) {
+                    // Give a deliberately reloaded IPTV stream up to 30 seconds to acquire.
+                } else {
+                    long bufferingTimeout = liveHasReachedReady
+                            ? LIVE_REBUFFER_TIMEOUT_MS : LIVE_INITIAL_BUFFER_TIMEOUT_MS;
+                    if (liveHasReachedReady && liveRecoveryBufferGraceUntil > 0L) {
+                        liveRecoveryBufferGraceUntil = 0L;
+                        bufferingTimeout = LIVE_RELOAD_BUFFER_TIMEOUT_MS;
+                    }
+                    if (now - liveBufferingSince >= bufferingTimeout) {
+                        attemptLiveRecovery("P002", liveHasReachedReady
+                                ? "Buffering kéo dài quá " + (bufferingTimeout / 1000L) + " giây"
+                                : "Lần tải kênh đầu tiên kéo dài quá 60 giây");
+                    }
                 }
             } else {
                 liveBufferingSince = 0L;
                 if (state == Player.STATE_READY && player.isPlaying()) {
+                    liveRecoveryBufferGraceUntil = 0L;
                     liveNotPlayingSince = 0L;
+                    if (liveStableSince == 0L) liveStableSince = now;
                     long position = player.getCurrentPosition();
                     if (lastLivePositionMs < 0L || position > lastLivePositionMs + 250L
                             || position < lastLivePositionMs - 1_000L) {
@@ -129,18 +144,26 @@ public final class PlayerActivity extends Activity {
                         if (liveRecoveryCount > 0 && now - liveRecoveryStartedAt >= 30_000L) {
                             liveRecoveryCount = 0;
                         }
-                    } else if (lastLiveProgressAt > 0L && now - lastLiveProgressAt >= LIVE_STALL_TIMEOUT_MS) {
-                        attemptLiveRecovery("P001", "Vị trí phát không tiến triển trong 5 giây");
+                    } else if (liveStableSince > 0L
+                            && now - liveStableSince >= LIVE_STABLE_BEFORE_WATCHDOG_MS
+                            && lastLiveProgressAt > 0L
+                            && now - lastLiveProgressAt >= LIVE_STALL_TIMEOUT_MS) {
+                        attemptLiveRecovery("P001", "Luồng đã ổn định nhưng vị trí phát đứng quá 5 giây");
                     }
                 } else if (state == Player.STATE_READY && player.getPlayWhenReady()) {
                     if (liveNotPlayingSince == 0L) liveNotPlayingSince = now;
-                    if (now - liveNotPlayingSince >= LIVE_STALL_TIMEOUT_MS) {
+                    if (liveStableSince > 0L
+                            && now - liveStableSince >= LIVE_STABLE_BEFORE_WATCHDOG_MS
+                            && now - liveNotPlayingSince >= LIVE_STALL_TIMEOUT_MS) {
                         attemptLiveRecovery("P001", "Player READY nhưng không còn trạng thái đang phát");
                     }
                 } else if (state == Player.STATE_READY) {
                     liveNotPlayingSince = 0L;
+                    liveStableSince = 0L;
                     lastLiveProgressAt = now;
                     lastLivePositionMs = player.getCurrentPosition();
+                } else {
+                    liveStableSince = 0L;
                 }
             }
             handler.postDelayed(this, 2_000L);
@@ -175,6 +198,10 @@ public final class PlayerActivity extends Activity {
         long delay = LIVE_RETRY_DELAY_MS;
         liveRecoveryInProgress = true;
         liveRecoveryStartedAt = SystemClock.elapsedRealtime();
+        liveRecoveryBufferGraceUntil = 0L;
+        liveStableSince = 0L;
+        final boolean resyncLiveWindow = "P005".equals(code);
+        final boolean refreshPlaylist = "P004".equals(code) || "P001".equals(code) || "P002".equals(code);
         final int expectedGeneration = livePlaybackGeneration;
         final SourceConfig.StreamLink expectedLink = currentLink;
         PlaybackErrorLog.add(this, code, item == null ? "Kênh TV" : item.title,
@@ -188,8 +215,34 @@ public final class PlayerActivity extends Activity {
                 liveRecoveryInProgress = false;
                 return;
             }
-            // Refresh the M3U first: some providers rotate signed stream URLs while a channel
-            // is playing. If refresh fails, fall back to the last known URL.
+            // HLS live-window errors are repaired by resyncing the current media item.
+            if (resyncLiveWindow) {
+                try {
+                    player.seekToDefaultPosition();
+                    player.prepare();
+                    player.setPlayWhenReady(true);
+                    armLiveReloadGrace();
+                } catch (Exception failure) {
+                    liveRecoveryInProgress = false;
+                    attemptLiveRecovery("P003", "Không thể đồng bộ live window: "
+                            + failure.getClass().getSimpleName());
+                }
+                return;
+            }
+            // For transient network errors, retry the current URL first. Refresh M3U only
+            // when HTTP errors or a stalled stream suggest that its signed URL may be stale.
+            if (!refreshPlaylist) {
+                try {
+                    player.stop();
+                    player.prepare();
+                    player.setPlayWhenReady(true);
+                    armLiveReloadGrace();
+                } catch (Exception failure) {
+                    liveRecoveryInProgress = false;
+                    attemptLiveRecovery("P003", failure.getClass().getSimpleName());
+                }
+                return;
+            }
             IO.execute(() -> {
                 SourceConfig.MediaItem refreshedChannel = null;
                 List<SourceConfig.MediaItem> refreshedChannels = null;
@@ -247,7 +300,7 @@ public final class PlayerActivity extends Activity {
                         lastLiveProgressAt = SystemClock.elapsedRealtime();
                         liveBufferingSince = 0L;
                         liveNotPlayingSince = 0L;
-                        liveRecoveryInProgress = false;
+                        armLiveReloadGrace();
                     } catch (Exception failure) {
                         liveRecoveryInProgress = false;
                         attemptLiveRecovery("P003", failure.getClass().getSimpleName());
@@ -256,6 +309,16 @@ public final class PlayerActivity extends Activity {
             });
         };
         handler.postDelayed(liveRecoveryRunnable, delay);
+    }
+
+    private void armLiveReloadGrace() {
+        liveRecoveryBufferGraceUntil = SystemClock.elapsedRealtime()
+                + LIVE_RELOAD_BUFFER_TIMEOUT_MS;
+        liveBufferingSince = SystemClock.elapsedRealtime();
+        liveStableSince = 0L;
+        liveNotPlayingSince = 0L;
+        liveRecoveryInProgress = false;
+        showBanner("Đang tải lại luồng · Chờ tối đa 30 giây", LIVE_RELOAD_BUFFER_TIMEOUT_MS);
     }
 
     private final Runnable skipWatcher = new Runnable() {
@@ -819,6 +882,8 @@ public final class PlayerActivity extends Activity {
             liveHasReachedReady = false;
             liveNotPlayingSince = 0L;
             liveRecoveryStartedAt = 0L;
+            liveRecoveryBufferGraceUntil = 0L;
+            liveStableSince = 0L;
         }
         savedPosition = position;
         completed = false;
@@ -836,7 +901,11 @@ public final class PlayerActivity extends Activity {
                 @Override public void onPlaybackStateChanged(int state) {
                     if (state == Player.STATE_READY) {
                         playbackReady = true;
-                        if (isLiveSource()) liveHasReachedReady = true;
+                        if (isLiveSource()) {
+                            liveHasReachedReady = true;
+                            liveRecoveryBufferGraceUntil = 0L;
+                            liveStableSince = 0L;
+                        }
                         if (isLiveSource() && player != null && player.getPlayWhenReady()) {
                             lastLivePositionMs = player.getCurrentPosition();
                             lastLiveProgressAt = SystemClock.elapsedRealtime();
@@ -882,9 +951,22 @@ public final class PlayerActivity extends Activity {
                 @Override public void onPlayerError(PlaybackException error) {
                     if (isLiveSource()) {
                         String name = PlaybackException.getErrorCodeName(error.errorCode);
-                        String code = name != null && (name.contains("NETWORK") || name.contains("TIMEOUT"))
-                                ? "P003" : name != null && name.contains("HTTP") ? "P004" : "P007";
-                        attemptLiveRecovery(code, name == null ? "Media3 playback error" : name);
+                        String detail = name == null ? "Media3 playback error" : name;
+                        boolean behindLiveWindow = false;
+                        Throwable cause = error;
+                        while (cause != null) {
+                            if ("BehindLiveWindowException".equals(cause.getClass().getSimpleName())) {
+                                behindLiveWindow = true;
+                                break;
+                            }
+                            cause = cause.getCause();
+                        }
+                        String code = behindLiveWindow ? "P005"
+                                : name != null && name.contains("HTTP") ? "P004"
+                                : name != null && (name.contains("NETWORK") || name.contains("TIMEOUT"))
+                                    ? "P003" : "P007";
+                        if (behindLiveWindow) detail = "HLS live window bị trượt; đồng bộ lại vị trí live";
+                        attemptLiveRecovery(code, detail);
                     } else {
                         PlaybackErrorLog.add(PlayerActivity.this, "P007",
                                 item == null ? "Nội dung không rõ" : item.title,
