@@ -84,7 +84,7 @@ Không tuyên bố UI đã đạt nếu chưa build và chạy thử trên Andro
 ### Sao lưu và phục hồi dữ liệu
 - Người dùng chọn thư mục dùng chung bằng Storage Access Framework; file nằm ngoài vùng dữ liệu riêng để còn sau khi uninstall.
 - Backup gồm: cài đặt ứng dụng (bao gồm hidden categories, lựa chọn server, tự chuyển tập và các mốc skip QC), watch history, episode/position, các mục đã đánh dấu bỏ khỏi danh sách, và playback logs.
-- Không backup sources.json, danh sách nguồn hoặc URL sources vì nguồn được tải online. Giữ nguyên URL nguồn đang có trên máy khi restore nếu vẫn tồn tại; sau uninstall cài mới, ứng dụng dùng nguồn online mặc định.
+- Không backup sources.json hoặc danh sách nguồn phim/IPTV vì nguồn được tải online. Có backup tùy chọn URL sources.json do người dùng cấu hình vì đây là một thiết lập ứng dụng, không phải bản sao danh sách nguồn.
 - Backup JSON có packageName, schema, versionName/versionCode, thời điểm tạo; đọc lại và xác minh manifest/settings/history trước khi coi backup thành công.
 - Restore chỉ nhận đúng package và schema được hỗ trợ; settings được phục hồi mà không ghi đè URL nguồn online; watch history được thay thế theo bản backup; logs được hợp nhất và khử trùng lặp.
 
