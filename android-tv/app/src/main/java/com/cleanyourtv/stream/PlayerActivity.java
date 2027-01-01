@@ -425,34 +425,47 @@ public final class PlayerActivity extends Activity {
         if (!(bottomControls instanceof FrameLayout)) return;
         for (int i = bottomControls.getChildCount() - 1; i >= 0; i--) {
             View child = bottomControls.getChildAt(i);
-            if ("quick-selection".equals(child.getTag())) bottomControls.removeViewAt(i);
+            if ("quick-selection-group".equals(child.getTag())) bottomControls.removeViewAt(i);
         }
+
+        LinearLayout group = new LinearLayout(this);
+        group.setTag("quick-selection-group");
+        group.setOrientation(LinearLayout.HORIZONTAL);
+        group.setGravity(Gravity.CENTER_VERTICAL);
+        FrameLayout.LayoutParams groupParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.END | Gravity.CENTER_VERTICAL);
+        groupParams.rightMargin = dp(12);
 
         if (isLiveSource()) {
-            liveChannelButton = addIconButton(android.R.drawable.ic_menu_view,
+            liveChannelButton = createIconButton(group, android.R.drawable.ic_menu_view,
                     R.string.live_channels, this::showLiveChannels);
-            if (liveChannelButton != null) {
-                liveChannelButton.setVisibility(liveChannels.isEmpty() ? View.GONE : View.VISIBLE);
-            }
-            return;
-        }
+            liveChannelButton.setVisibility(liveChannels.isEmpty() ? View.GONE : View.VISIBLE);
+        } else {
+            View divider = new View(this);
+            divider.setBackgroundColor(0x66FFFFFF);
+            LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(dp(1), dp(30));
+            dividerParams.leftMargin = dp(7);
+            dividerParams.rightMargin = dp(7);
+            group.addView(divider, dividerParams);
 
-        if (episodic || episodes.size() > 1) {
-            addIconButton(android.R.drawable.ic_menu_agenda,
-                    R.string.choose_episode, () -> showEpisodes(false));
+            if (episodic || episodes.size() > 1) {
+                createIconButton(group, android.R.drawable.ic_menu_agenda,
+                        R.string.choose_episode, () -> showEpisodes(false));
+            }
+            if (episodeIndex >= 0 && episodeIndex < episodes.size()
+                    && episodes.get(episodeIndex).size() > 1) {
+                createIconButton(group, android.R.drawable.ic_menu_set_as,
+                        R.string.choose_stream, this::showServers);
+            }
+            createIconButton(group, android.R.drawable.ic_menu_preferences,
+                    R.string.playback_settings, this::showPlaybackSettings);
         }
-        if (episodeIndex >= 0 && episodeIndex < episodes.size()
-                && episodes.get(episodeIndex).size() > 1) {
-            addIconButton(android.R.drawable.ic_menu_set_as,
-                    R.string.choose_stream, this::showServers);
-        }
-        addIconButton(android.R.drawable.ic_menu_preferences,
-                R.string.playback_settings, this::showPlaybackSettings);
+        bottomControls.addView(group, groupParams);
     }
 
-    private View addIconButton(int icon, int description, Runnable action) {
+    private View createIconButton(LinearLayout group, int icon, int description, Runnable action) {
         ImageButton button = new ImageButton(this);
-        button.setTag("quick-selection");
         button.setImageResource(icon);
         button.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
         button.setPadding(dp(10), dp(10), dp(10), dp(10));
@@ -464,35 +477,10 @@ public final class PlayerActivity extends Activity {
         button.setOnClickListener(v -> {
             if (playerDialog == null) action.run();
         });
-
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(dp(46), dp(46),
-                Gravity.END | Gravity.CENTER_VERTICAL);
-        params.rightMargin = dp(12);
-        // Insert from right to left so the final visual order is episode/source/settings.
-        int insertion = bottomControls.getChildCount();
-        View divider = null;
-        if (insertion > 0) {
-            for (int i = 0; i < bottomControls.getChildCount(); i++) {
-                View child = bottomControls.getChildAt(i);
-                if ("quick-divider".equals(child.getTag())) {
-                    divider = child;
-                    break;
-                }
-            }
-        }
-        if (divider == null) {
-            View line = new View(this);
-            line.setTag("quick-divider");
-            line.setBackgroundColor(0x66FFFFFF);
-            FrameLayout.LayoutParams lineParams = new FrameLayout.LayoutParams(dp(1), dp(30),
-                    Gravity.END | Gravity.CENTER_VERTICAL);
-            lineParams.rightMargin = dp(66);
-            bottomControls.addView(line, lineParams);
-            divider = line;
-        }
-        // Reserve a compact icon lane to the right of the playback transport.
-        int index = bottomControls.indexOfChild(divider);
-        bottomControls.addView(button, Math.max(0, index), params);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(46), dp(46));
+        params.leftMargin = dp(3);
+        params.rightMargin = dp(3);
+        group.addView(button, params);
         return button;
     }
 
@@ -1071,7 +1059,8 @@ public final class PlayerActivity extends Activity {
             labels.add(getString(R.string.choose_episode));
             actions.add(() -> showEpisodes(false));
         }
-        if (episodes.get(episodeIndex).size() > 1) {
+        if (episodeIndex >= 0 && episodeIndex < episodes.size()
+                && episodes.get(episodeIndex).size() > 1) {
             labels.add(getString(R.string.choose_stream));
             actions.add(this::showServers);
         }
