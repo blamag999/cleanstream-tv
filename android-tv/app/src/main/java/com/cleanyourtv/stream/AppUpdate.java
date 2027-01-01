@@ -27,7 +27,6 @@ import java.util.concurrent.Executors;
 
 final class AppUpdate {
     private static final String REPOSITORY = "blamag999/cleanstream-tv";
-    private static final String APK_NAME = "QuayPhim-TV.apk";
     private static final int MAX_APK_BYTES = 64 * 1024 * 1024;
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
 
@@ -73,14 +72,20 @@ final class AppUpdate {
 
     private static String releaseAsset(JSONObject release, String tag) throws Exception {
         JSONArray assets = release.getJSONArray("assets");
-        String expected = "https://github.com/" + REPOSITORY + "/releases/download/" + tag + "/" + APK_NAME;
+        String expectedName = "QuayPhim-TV-" + tag + ".apk";
+        String legacyName = "QuayPhim-TV.apk";
+        String expectedPrefix = "https://github.com/" + REPOSITORY + "/releases/download/" + tag + "/";
+        String legacyUrl = null;
         for (int i = 0; i < assets.length(); i++) {
             JSONObject asset = assets.getJSONObject(i);
-            if (APK_NAME.equals(asset.optString("name")) && expected.equals(asset.optString("browser_download_url"))) {
-                return expected;
-            }
+            String name = asset.optString("name");
+            String url = asset.optString("browser_download_url");
+            if (!url.startsWith(expectedPrefix)) continue;
+            if (expectedName.equals(name) && url.endsWith("/" + expectedName)) return url;
+            if (legacyName.equals(name) && url.endsWith("/" + legacyName)) legacyUrl = url;
         }
-        throw new IOException("Release APK unavailable");
+        if (legacyUrl != null) return legacyUrl;
+        throw new IOException("Release APK unavailable for tag " + tag);
     }
 
     private static void download(Activity activity, String url) {
@@ -102,7 +107,7 @@ final class AppUpdate {
 
         AlertDialog progress = progress(activity, R.string.update_downloading);
         IO.execute(() -> {
-            File target = new File(new File(activity.getCacheDir(), "updates"), APK_NAME);
+            File target = new File(new File(activity.getCacheDir(), "updates"), "QuayPhim-TV-update.apk");
             try {
                 File directory = target.getParentFile();
                 if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("Update cache unavailable");
@@ -120,14 +125,19 @@ final class AppUpdate {
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         connection.setConnectTimeout(10_000);
         connection.setReadTimeout(15_000);
-        try (InputStream in = connection.getInputStream(); FileOutputStream out = new FileOutputStream(target)) {
-            byte[] buffer = new byte[8192];
-            int size = 0;
-            int count;
-            while ((count = in.read(buffer)) != -1) {
-                size += count;
-                if (size > MAX_APK_BYTES) throw new IOException("APK exceeds size limit");
-                out.write(buffer, 0, count);
+        try {
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) throw new IOException("APK download returned HTTP " + status);
+            try (InputStream in = connection.getInputStream(); FileOutputStream out = new FileOutputStream(target)) {
+                byte[] buffer = new byte[8192];
+                int size = 0;
+                int count;
+                while ((count = in.read(buffer)) != -1) {
+                    size += count;
+                    if (size > MAX_APK_BYTES) throw new IOException("APK exceeds size limit");
+                    out.write(buffer, 0, count);
+                }
+                if (size == 0) throw new IOException("Downloaded APK is empty");
             }
         } finally {
             connection.disconnect();
@@ -139,8 +149,14 @@ final class AppUpdate {
         PackageManager manager = activity.getPackageManager();
         PackageInfo installed = manager.getPackageInfo(activity.getPackageName(), PackageManager.GET_SIGNATURES);
         PackageInfo candidate = manager.getPackageArchiveInfo(target.getPath(), PackageManager.GET_SIGNATURES);
+        long installedVersion = android.os.Build.VERSION.SDK_INT >= 28
+                ? installed.getLongVersionCode() : installed.versionCode;
+        long candidateVersion = candidate == null ? -1
+                : android.os.Build.VERSION.SDK_INT >= 28
+                ? candidate.getLongVersionCode() : candidate.versionCode;
         if (candidate == null || !installed.packageName.equals(candidate.packageName)
-                || candidate.versionCode <= installed.versionCode || installed.signatures == null
+                || candidateVersion <= installedVersion || installed.signatures == null
+                || candidate.signatures == null
                 || !Arrays.equals(installed.signatures, candidate.signatures)) {
             throw new IOException("APK identity or version mismatch");
         }
