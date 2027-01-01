@@ -861,7 +861,8 @@ public final class MainActivity extends Activity {
                 getString(R.string.btn_refresh),
                 getString(R.string.sources_url_title),
                 getString(R.string.check_app_update),
-                getString(R.string.app_version_info)
+                getString(R.string.app_version_info),
+                "Phục hồi dữ liệu từ bản sao lưu"
         }, -1, choice -> {
             switch (choice) {
                 case 0: showMovieSourceVisibility(); break;
@@ -869,6 +870,7 @@ public final class MainActivity extends Activity {
                 case 2: showSourcesUrlDialog(); break;
                 case 3: AppUpdate.check(this); break;
                 case 4: showInstalledVersion(); break;
+                case 5: startActivity(new android.content.Intent(this, RecoveryActivity.class)); break;
             }
         });
     }
