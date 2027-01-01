@@ -40,6 +40,7 @@ Không tuyên bố UI đã đạt nếu chưa build và chạy thử trên Andro
 
 ## Build workflow correction — 2027-01-01
 - GitHub Actions run #11 failed at `PlayerActivity.java:157`: a call to `revealControls()` did not match the method signature `revealControls(boolean)`. Fixed by calling `revealControls(false)`.
-- Manual workflow now builds and verifies the signed APK, then uploads an artifact named `QuayPhim-TV-v1.7.2`; the APK filename is `QuayPhim-TV-v1.7.2.apk`.
-- The workflow no longer creates a GitHub Release automatically. Artifact retention is 30 days.
-- Build must still be run and its artifact checked before claiming the APK is ready.
+- Workflow trigger remains **manual only** (`workflow_dispatch`); pushing commits does not start a build or publish a release.
+- When manually triggered with the approved version, the workflow builds and verifies the signed APK, names it `QuayPhim-TV-v1.7.2.apk`, and uploads an artifact named `QuayPhim-TV-v1.7.2` (30-day retention).
+- The same manual run then creates GitHub Release `v1.7.2` and attaches the versioned APK. Existing release tags are checked before building; an existing tag blocks the run rather than being overwritten.
+- Required validation includes package name, versionName, and signing certificate SHA-256. The build has not yet been verified successfully for the latest source until a manual Actions run completes.
