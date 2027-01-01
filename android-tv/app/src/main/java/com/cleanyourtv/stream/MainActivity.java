@@ -87,6 +87,7 @@ public final class MainActivity extends Activity {
     private View sidebarScroll;
     private View contentColumn;
     private View btnConfig;
+    private TextView homeVersion;
     private RecyclerView grid;
     private MediaAdapter adapter;
     private LinearLayout sidebar;
@@ -134,6 +135,8 @@ public final class MainActivity extends Activity {
         sidebarScroll = findViewById(R.id.sidebarScroll);
         contentColumn = findViewById(R.id.contentColumn);
         btnConfig = findViewById(R.id.btnConfig);
+        homeVersion = findViewById(R.id.homeVersion);
+        updateHomeVersion();
         sidebar = findViewById(R.id.categorySidebar);
         grid = findViewById(R.id.grid);
 
@@ -855,6 +858,17 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void updateHomeVersion() {
+        try {
+            android.content.pm.PackageInfo info =
+                    getPackageManager().getPackageInfo(getPackageName(), 0);
+            String versionName = info.versionName == null ? "—" : info.versionName;
+            homeVersion.setText("v" + versionName);
+        } catch (Exception ignored) {
+            homeVersion.setText("");
+        }
+    }
+
     private void showSettings() {
         TvMenu.show(this, R.string.btn_config, new CharSequence[] {
                 getString(R.string.movie_sources_settings),
@@ -862,6 +876,8 @@ public final class MainActivity extends Activity {
                 getString(R.string.sources_url_title),
                 getString(R.string.check_app_update),
                 getString(R.string.app_version_info),
+                getString(R.string.playback_error_log),
+                getString(R.string.backup_restore),
                 "Phục hồi dữ liệu từ bản sao lưu"
         }, -1, choice -> {
             switch (choice) {
@@ -870,9 +886,198 @@ public final class MainActivity extends Activity {
                 case 2: showSourcesUrlDialog(); break;
                 case 3: AppUpdate.check(this); break;
                 case 4: showInstalledVersion(); break;
-                case 5: startActivity(new android.content.Intent(this, RecoveryActivity.class)); break;
+                case 5: showPlaybackLogs(); break;
+                case 6: showBackupRestoreMenu(); break;
+                case 7: startActivity(new android.content.Intent(this, RecoveryActivity.class)); break;
             }
         });
+    }
+
+    private void showBackupRestoreMenu() {
+        TvMenu.show(this, R.string.backup_restore, new CharSequence[] {
+                getString(R.string.backup_choose_folder),
+                getString(R.string.backup_now),
+                getString(R.string.backup_restore_action),
+                getString(R.string.backup_manage_apks)
+        }, -1, choice -> {
+            switch (choice) {
+                case 0: BackupManager.chooseFolder(this); break;
+                case 1: createRecoveryBackup(); break;
+                case 2:
+                    if (!BackupManager.hasFolder(this)) {
+                        Toast.makeText(this, R.string.backup_choose_folder_first, Toast.LENGTH_LONG).show();
+                        BackupManager.chooseFolder(this);
+                    } else {
+                        BackupManager.requestRestore(this);
+                    }
+                    break;
+                case 3: showApkBackups(); break;
+            }
+        });
+    }
+
+    private void createRecoveryBackup() {
+        if (!BackupManager.hasFolder(this)) {
+            Toast.makeText(this, R.string.backup_choose_folder_first, Toast.LENGTH_LONG).show();
+            BackupManager.chooseFolder(this);
+            return;
+        }
+        Toast.makeText(this, R.string.backup_working, Toast.LENGTH_SHORT).show();
+        IO.execute(() -> {
+            try {
+                BackupManager.createBackup(this);
+                runOnUiThread(() -> Toast.makeText(this, R.string.backup_done, Toast.LENGTH_LONG).show());
+            } catch (Exception error) {
+                runOnUiThread(() -> Toast.makeText(this,
+                        getString(R.string.backup_failed, error.getMessage()), Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+
+    private void showApkBackups() {
+        IO.execute(() -> {
+            try {
+                List<String> apks = BackupManager.listApkBackups(this);
+                runOnUiThread(() -> {
+                    if (apks.isEmpty()) {
+                        new AlertDialog.Builder(this).setTitle(R.string.backup_manage_apks)
+                                .setMessage(R.string.backup_no_apks)
+                                .setPositiveButton(android.R.string.ok, null).show();
+                        return;
+                    }
+                    TvMenu.show(this, R.string.backup_manage_apks,
+                            apks.toArray(new CharSequence[0]), -1,
+                            choice -> showApkBackupActions(apks.get(choice)));
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> Toast.makeText(this,
+                        getString(R.string.backup_failed, error.getMessage()), Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+
+    private void showApkBackupActions(String name) {
+        boolean pinned = name.endsWith(".pinned.apk");
+        new AlertDialog.Builder(this)
+                .setTitle(name)
+                .setItems(new CharSequence[] {
+                        getString(pinned ? R.string.backup_unpin_apk : R.string.backup_pin_apk),
+                        getString(R.string.backup_rollback_to_apk)
+                }, (dialog, which) -> {
+                    if (which == 0) {
+                        IO.execute(() -> {
+                            try {
+                                BackupManager.togglePinned(this, name);
+                                runOnUiThread(() -> Toast.makeText(this, R.string.backup_apk_pin_changed,
+                                        Toast.LENGTH_SHORT).show());
+                            } catch (Exception error) {
+                                runOnUiThread(() -> Toast.makeText(this,
+                                        getString(R.string.backup_failed, error.getMessage()),
+                                        Toast.LENGTH_LONG).show());
+                            }
+                        });
+                    } else {
+                        confirmRollback(name);
+                    }
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void confirmRollback(String apkName) {
+        String warning = getString(R.string.backup_rollback_warning, apkName);
+        if (!BackupManager.supportsRestore(apkName)) {
+            warning += "\n\n" + getString(R.string.backup_rollback_legacy_warning);
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.backup_rollback_title)
+                .setMessage(warning)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.backup_prepare_rollback, (dialog, which) -> {
+                    if (!BackupManager.hasFolder(this)) {
+                        Toast.makeText(this, R.string.backup_choose_folder_first, Toast.LENGTH_LONG).show();
+                        BackupManager.chooseFolder(this);
+                        return;
+                    }
+                    IO.execute(() -> {
+                        try {
+                            BackupManager.createBackup(this);
+                            runOnUiThread(() -> {
+                                int steps = BackupManager.supportsRestore(apkName)
+                                        ? R.string.backup_rollback_steps : R.string.backup_rollback_steps_legacy;
+                                new AlertDialog.Builder(this)
+                                        .setTitle(R.string.backup_rollback_steps_title)
+                                        .setMessage(getString(steps, apkName))
+                                        .setPositiveButton(android.R.string.ok, null)
+                                        .show();
+                            });
+                        } catch (Exception error) {
+                            runOnUiThread(() -> new AlertDialog.Builder(this)
+                                    .setTitle(R.string.backup_failed_title)
+                                    .setMessage(getString(R.string.backup_failed, error.getMessage()))
+                                    .setPositiveButton(android.R.string.ok, null)
+                                    .show());
+                        }
+                    });
+                })
+                .show();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == BackupManager.REQUEST_FOLDER) {
+            if (BackupManager.acceptFolderResult(this, resultCode, data)) {
+                Toast.makeText(this, R.string.backup_folder_selected, Toast.LENGTH_LONG).show();
+            }
+        } else if (requestCode == BackupManager.REQUEST_RESTORE
+                && resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
+            android.net.Uri backup = data.getData();
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.backup_restore_action)
+                    .setMessage(R.string.backup_restore_confirm)
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.backup_restore_action, (dialog, which) -> IO.execute(() -> {
+                        try {
+                            BackupManager.restoreBackup(this, backup);
+                            runOnUiThread(() -> {
+                                Toast.makeText(this, R.string.backup_restore_done, Toast.LENGTH_LONG).show();
+                                reloadSources();
+                                if (historyMode) renderHistory();
+                            });
+                        } catch (Exception error) {
+                            runOnUiThread(() -> Toast.makeText(this,
+                                    getString(R.string.backup_failed, error.getMessage()), Toast.LENGTH_LONG).show());
+                        }
+                    }))
+                    .show();
+        }
+    }
+
+    private void showPlaybackLogs() {
+        List<String> entries = PlaybackErrorLog.formattedEntries(this);
+        if (entries.isEmpty()) {
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.playback_error_log)
+                    .setMessage(R.string.playback_error_log_empty)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+            return;
+        }
+        CharSequence[] labels = entries.toArray(new CharSequence[0]);
+        new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.playback_error_log_count, entries.size()))
+                .setItems(labels, (dialog, which) -> new AlertDialog.Builder(this)
+                        .setTitle(R.string.playback_error_log_detail)
+                        .setMessage(entries.get(which))
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show())
+                .setNeutralButton(R.string.playback_error_log_clear, (dialog, which) -> {
+                    PlaybackErrorLog.clear(this);
+                    Toast.makeText(this, R.string.playback_error_log_cleared, Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 
     private void showInstalledVersion() {
@@ -1053,6 +1258,9 @@ public final class MainActivity extends Activity {
                     for (SourceConfig.MediaItem item : result) {
                         if (loadedIds.add(item.id)) loadedItems.add(item);
                     }
+                    if ("m3u".equals(source.type)) {
+                        LiveChannelStore.put(source.id, new ArrayList<>(loadedItems));
+                    }
                     if (previousCount == loadedItems.size()) hasMore = false;
                     nextPage++;
                     loading = false;
@@ -1102,7 +1310,11 @@ public final class MainActivity extends Activity {
             if (focused != null && focused.getParent() == sidebar) {
                 int index = sidebar.indexOfChild(focused);
                 if (code == KeyEvent.KEYCODE_DPAD_UP) {
-                    if (index > 0) sidebar.getChildAt(index - 1).requestFocus();
+                    if (index > 0) {
+                        sidebar.getChildAt(index - 1).requestFocus();
+                    } else if (index == 0) {
+                        btnConfig.requestFocus();
+                    }
                     return true;
                 }
                 if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
