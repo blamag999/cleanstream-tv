@@ -3,10 +3,10 @@
 ## Baseline
 - Bắt đầu từ tag `v1.6.0`; không mang các tính năng hoặc thay đổi của `v1.7.0` sang nhánh phục hồi.
 - Nhánh làm việc: `restore-v1.6-ui-fix`.
-- Không đổi logic nguồn phát, phân trang, tìm kiếm, lịch sử xem hoặc player.
+- Giữ nguyên logic nguồn phát, phân trang, tìm kiếm và lịch sử xem; các điều khiển player chỉ được thay đổi theo tài liệu D-pad v1.7.2.
 
 ## Yêu cầu giao diện
-1. Nút **Cài đặt** nằm cố định ở đáy sidebar trái; danh sách danh mục cuộn độc lập phía trên.
+1. Nút **Cài đặt** nằm cố định ở đầu sidebar trái; danh sách danh mục cuộn độc lập bên dưới.
 2. Thanh tiêu đề nội dung nằm ngoài RecyclerView, luôn ở vị trí cố định phía trên danh sách và hiển thị tên thẻ phim đang focus.
 3. Tên dài không bị cắt cụt: tự xuống tối đa hai dòng; nếu vượt khả năng hiển thị thì dùng marquee để người xem đọc hết.
 4. RecyclerView chỉ cuộn trong viewport của nó. Thẻ focus được phép phóng to bên trong viewport nhưng không được vẽ tràn lên thanh tiêu đề hoặc ra ngoài vùng danh sách.
@@ -22,3 +22,18 @@
 
 ## Giới hạn xác nhận
 Không tuyên bố UI đã đạt nếu chưa build và chạy thử trên Android TV/emulator. Không tạo release hoặc cập nhật tag ổn định khi chưa có yêu cầu riêng.
+
+
+## Bổ sung v1.7.2 — Player Android TV
+- Khi thanh điều khiển ẩn: LEFT/RIGHT tua lùi/tiến 10 giây; OK/ENTER phát/tạm dừng; UP hiện thanh và focus nút phát/tạm dừng; DOWN hiện thanh và focus điều khiển cuối.
+- Khi thanh điều khiển hiện: phím điều hướng được chuyển cho hệ thống focus của Media3; OK kích hoạt nút đang focus. Không dùng DOWN để mở danh sách tập.
+- Nút **Chọn tập** và **Chọn nguồn** được đưa ra thanh điều khiển riêng, chỉ hiện khi có nhiều lựa chọn tương ứng. Các mục vẫn giữ trong menu cài đặt phát để tương thích.
+- Live stream không hỗ trợ seek sẽ không bị tua; phím media rewind/fast-forward tiếp tục tuân theo khả năng seek của stream.
+- Tự ẩn thanh điều khiển sau thời gian mặc định 5 giây.
+
+## Kiểm thử bắt buộc cho v1.7.2
+- D-pad khi thanh điều khiển ẩn và khi hiện; focus UP/DOWN và điều hướng qua các nút.
+- OK/ENTER trên nút phát/tạm dừng và các nút chọn tập/nguồn.
+- Phát phim đơn, phim nhiều tập, tập có nhiều nguồn; đổi tập/nguồn không làm mất vị trí xem ngoài hành vi hiện có.
+- Live stream không seek; Media keys; menu cài đặt phát; tự ẩn thanh điều khiển.
+- Build APK và kiểm tra trên Android TV/emulator trước khi tuyên bố đạt.
