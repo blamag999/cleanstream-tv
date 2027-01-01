@@ -16,7 +16,7 @@
 - Danh sách kênh hiển thị logo và tên bên dưới, ba kênh mỗi hàng; panel kính xanh bán trong suốt và tự focus kênh đang phát.
 - VOD: nhấn UP khi player ẩn mở danh sách tập nếu nội dung có nhiều tập.
 - Player tự ẩn thanh điều khiển sau 5 giây; Back khi thanh đang hiện chỉ ẩn thanh. Khi thanh đã ẩn, nhấn Back hai lần trong 2 giây để thoát.
-- Watchdog theo dõi luồng M3U, tự thử phục hồi và ghi nhật ký lỗi.
+- Watchdog IPTV: lần tải đầu chờ tối đa 60 giây; sau khi phát thành công, buffering/đứng hình quá 5 giây mới khôi phục. Mỗi lần thử lại chờ 10 giây; ghi nhật ký lỗi.
 - Cập nhật OTA xác minh package, version và chữ ký trước khi cài.
 
 ## Phát triển và phát hành
