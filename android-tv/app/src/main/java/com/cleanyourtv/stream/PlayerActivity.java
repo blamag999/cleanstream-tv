@@ -89,6 +89,8 @@ public final class PlayerActivity extends Activity {
     private int liveRecoveryCount;
     private boolean liveRecoveryInProgress;
     private boolean liveWatchdogStarted;
+    // Invalidates delayed retries whenever the user changes channel or playback is restarted.
+    private int livePlaybackGeneration;
 
     private final Runnable liveWatchdog = new Runnable() {
         @Override public void run() {
@@ -161,22 +163,27 @@ public final class PlayerActivity extends Activity {
         long delay = LIVE_RETRY_DELAYS_MS[attempt - 1];
         liveRecoveryInProgress = true;
         liveRecoveryStartedAt = SystemClock.elapsedRealtime();
+        final int expectedGeneration = livePlaybackGeneration;
+        final SourceConfig.StreamLink expectedLink = currentLink;
         PlaybackErrorLog.add(this, code, item == null ? "Kênh TV" : item.title,
                 detail, attempt, "Thử khôi phục sau " + (delay / 1000L) + " giây");
         showBanner("Tín hiệu bị gián đoạn · Đang khôi phục " + attempt + "/" + MAX_LIVE_RECOVERIES, delay);
         handler.postDelayed(() -> {
-            if (!started || player == null || currentLink == null || isFinishing()) {
+            // A delayed retry must never restart a different channel or override a user pause.
+            if (expectedGeneration != livePlaybackGeneration || expectedLink != currentLink) return;
+            if (!started || player == null || isFinishing() || !player.getPlayWhenReady()) {
                 liveRecoveryInProgress = false;
                 return;
             }
             try {
                 player.stop();
-                player.setMediaItem(MediaItem.fromUri(currentLink.url));
+                player.setMediaItem(MediaItem.fromUri(expectedLink.url));
                 player.prepare();
                 player.setPlayWhenReady(true);
                 lastLivePositionMs = -1L;
                 lastLiveProgressAt = SystemClock.elapsedRealtime();
                 liveBufferingSince = 0L;
+                liveNotPlayingSince = 0L;
                 liveRecoveryInProgress = false;
             } catch (Exception failure) {
                 liveRecoveryInProgress = false;
@@ -610,6 +617,10 @@ public final class PlayerActivity extends Activity {
         }
         currentLink = link;
         if (isLiveSource()) {
+            livePlaybackGeneration++;
+            handler.removeCallbacksAndMessages(null);
+            // Re-arm player-owned timers after invalidating any retry from the previous channel.
+            liveWatchdogStarted = false;
             liveRecoveryCount = 0;
             liveRecoveryInProgress = false;
             liveBufferingSince = 0L;
