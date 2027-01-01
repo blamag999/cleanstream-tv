@@ -177,20 +177,72 @@ public final class PlayerActivity extends Activity {
                 liveRecoveryInProgress = false;
                 return;
             }
-            try {
-                player.stop();
-                player.setMediaItem(MediaItem.fromUri(expectedLink.url));
-                player.prepare();
-                player.setPlayWhenReady(true);
-                lastLivePositionMs = -1L;
-                lastLiveProgressAt = SystemClock.elapsedRealtime();
-                liveBufferingSince = 0L;
-                liveNotPlayingSince = 0L;
-                liveRecoveryInProgress = false;
-            } catch (Exception failure) {
-                liveRecoveryInProgress = false;
-                attemptLiveRecovery("P003", failure.getClass().getSimpleName());
-            }
+            // Refresh the M3U first: some providers rotate signed stream URLs while a channel
+            // is playing. If refresh fails, fall back to the last known URL.
+            IO.execute(() -> {
+                SourceConfig.MediaItem refreshedChannel = null;
+                List<SourceConfig.MediaItem> refreshedChannels = null;
+                try {
+                    if (source != null && !source.url.isEmpty()) {
+                        refreshedChannels = SourceConfig.fetchItems(source, 1);
+                        String currentTitle = item == null ? "" : item.title;
+                        String currentId = item == null ? "" : item.id;
+                        for (SourceConfig.MediaItem candidate : refreshedChannels) {
+                            if (candidate.title.equals(currentTitle)) {
+                                refreshedChannel = candidate;
+                                break;
+                            }
+                        }
+                        if (refreshedChannel == null) {
+                            for (SourceConfig.MediaItem candidate : refreshedChannels) {
+                                if (candidate.id.equals(currentId)) {
+                                    refreshedChannel = candidate;
+                                    break;
+                                }
+                            }
+                        }
+                        LiveChannelStore.put(source.id, refreshedChannels);
+                    }
+                } catch (Exception ignored) {
+                    // A failed playlist refresh must not prevent retrying the last known URL.
+                }
+                final SourceConfig.MediaItem updatedChannel = refreshedChannel;
+                final List<SourceConfig.MediaItem> updatedChannels = refreshedChannels;
+                runOnUiThread(() -> {
+                    if (expectedGeneration != livePlaybackGeneration || expectedLink != currentLink) return;
+                    if (!started || player == null || isFinishing() || !player.getPlayWhenReady()) {
+                        liveRecoveryInProgress = false;
+                        return;
+                    }
+                    SourceConfig.StreamLink recoveryLink = expectedLink;
+                    if (updatedChannel != null && updatedChannel.directStreamUrl != null
+                            && !updatedChannel.directStreamUrl.isEmpty()) {
+                        item = updatedChannel;
+                        recoveryLink = new SourceConfig.StreamLink(updatedChannel.title,
+                                updatedChannel.directStreamUrl);
+                        currentLink = recoveryLink;
+                    }
+                    if (updatedChannels != null && !updatedChannels.isEmpty()) {
+                        liveChannels = new ArrayList<>(updatedChannels);
+                        renderLiveChannelRows();
+                        if (liveChannelButton != null) liveChannelButton.setVisibility(View.VISIBLE);
+                    }
+                    try {
+                        player.stop();
+                        player.setMediaItem(MediaItem.fromUri(recoveryLink.url));
+                        player.prepare();
+                        player.setPlayWhenReady(true);
+                        lastLivePositionMs = -1L;
+                        lastLiveProgressAt = SystemClock.elapsedRealtime();
+                        liveBufferingSince = 0L;
+                        liveNotPlayingSince = 0L;
+                        liveRecoveryInProgress = false;
+                    } catch (Exception failure) {
+                        liveRecoveryInProgress = false;
+                        attemptLiveRecovery("P003", failure.getClass().getSimpleName());
+                    }
+                });
+            });
         };
         handler.postDelayed(liveRecoveryRunnable, delay);
     }
