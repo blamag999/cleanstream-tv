@@ -433,12 +433,23 @@ public final class PlayerActivity extends Activity {
         group.setTag("quick-selection-group");
         group.setOrientation(LinearLayout.HORIZONTAL);
         group.setGravity(Gravity.CENTER_VERTICAL);
+        boolean live = isLiveSource();
         FrameLayout.LayoutParams groupParams = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT,
-                Gravity.END | Gravity.CENTER_VERTICAL);
-        groupParams.rightMargin = dp(12);
+                live ? Gravity.CENTER : Gravity.END | Gravity.CENTER_VERTICAL);
+        if (!live) groupParams.rightMargin = dp(12);
 
-        if (isLiveSource()) {
+        if (live) {
+            // Keep Play/Pause and Channel List together as one centered control group.
+            View transport = playerView.findViewById(androidx.media3.ui.R.id.exo_center_controls);
+            if (transport != null) {
+                ViewGroup parent = (ViewGroup) transport.getParent();
+                if (parent != null) parent.removeView(transport);
+                LinearLayout.LayoutParams transportParams = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
+                transport.setLayoutParams(transportParams);
+                group.addView(transport);
+            }
             liveChannelButton = createIconButton(group, android.R.drawable.ic_menu_view,
                     R.string.live_channels, this::showLiveChannels);
             liveChannelButton.setVisibility(liveChannels.isEmpty() ? View.GONE : View.VISIBLE);
