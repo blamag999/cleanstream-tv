@@ -111,8 +111,20 @@ final class BackupManager {
         String stamp = new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US)
                 .format(new java.util.Date());
         String name = BACKUP_PREFIX + safeVersion(manifest.optString("versionName")) + "_" + stamp + ".json";
-        writeDocument(context, tree, name, "application/json", root.toString(2).getBytes("UTF-8"));
+        Uri backupFile = writeDocument(context, tree, name, "application/json",
+                root.toString(2).getBytes("UTF-8"));
         exportVersionLogs(context, tree, allLogs);
+        // Read the written document back and validate its manifest before allowing uninstall.
+        try (InputStream check = context.getContentResolver().openInputStream(backupFile)) {
+            if (check == null) throw new IOException("Không xác minh được file sao lưu");
+            JSONObject verified = new JSONObject(new String(readAll(check), "UTF-8"));
+            JSONObject verifiedManifest = verified.optJSONObject("manifest");
+            if (verifiedManifest == null || verifiedManifest.optInt("schema", -1) != SCHEMA
+                    || verified.optJSONObject("settings") == null
+                    || verified.optJSONObject("watchHistory") == null) {
+                throw new IOException("File sao lưu không đầy đủ");
+            }
+        }
     }
 
     static void restoreBackup(Context context, Uri document) throws Exception {
@@ -183,7 +195,9 @@ final class BackupManager {
         Uri tree = requireTree(context);
         Uri file = findDocument(context, tree, name);
         if (file == null) throw new IOException("Không tìm thấy APK dự phòng");
-        String renamed = name.endsWith(".pinned.apk")
+        boolean unpin = name.endsWith(".pinned.apk");
+        if (!unpin) clearExistingPin(context, tree, name);
+        String renamed = unpin
                 ? name.substring(0, name.length() - ".pinned.apk".length()) + ".apk"
                 : name.substring(0, name.length() - ".apk".length()) + ".pinned.apk";
         DocumentsContract.renameDocument(context.getContentResolver(), file, renamed);
@@ -290,6 +304,25 @@ final class BackupManager {
         target.put(key, entry);
     }
 
+    private static void clearExistingPin(Context context, Uri tree, String exceptName) throws Exception {
+        List<String> pinned = new ArrayList<>();
+        try (Cursor cursor = queryChildren(context, tree)) {
+            int nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME);
+            while (cursor.moveToNext()) {
+                String name = cursor.getString(nameCol);
+                if (name != null && name.startsWith(APK_PREFIX) && name.endsWith(".pinned.apk")
+                        && !name.equals(exceptName)) pinned.add(name);
+            }
+        }
+        for (String name : pinned) {
+            Uri uri = findDocument(context, tree, name);
+            if (uri != null) {
+                String normal = name.substring(0, name.length() - ".pinned.apk".length()) + ".apk";
+                DocumentsContract.renameDocument(context.getContentResolver(), uri, normal);
+            }
+        }
+    }
+
     private static void pruneApks(Context context, Uri tree) throws Exception {
         List<ApkDocument> docs = new ArrayList<>();
         try (Cursor cursor = queryChildren(context, tree)) {
@@ -323,7 +356,7 @@ final class BackupManager {
         return null;
     }
 
-    private static void writeDocument(Context context, Uri tree, String name, String mime, byte[] bytes)
+    private static Uri writeDocument(Context context, Uri tree, String name, String mime, byte[] bytes)
             throws Exception {
         Uri existing = findDocument(context, tree, name);
         if (existing != null) DocumentsContract.deleteDocument(context.getContentResolver(), existing);
@@ -336,6 +369,7 @@ final class BackupManager {
             out.write(bytes);
             out.flush();
         }
+        return file;
     }
 
     private static Cursor queryChildren(Context context, Uri tree) throws IOException {
