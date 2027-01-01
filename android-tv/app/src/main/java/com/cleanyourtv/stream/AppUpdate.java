@@ -89,10 +89,6 @@ final class AppUpdate {
     }
 
     private static void download(Activity activity, String url) {
-        if (!BackupManager.hasFolder(activity)) {
-            notify(activity, R.string.backup_choose_folder_first);
-            return;
-        }
         if (!activity.getPackageManager().canRequestPackageInstalls()) {
             new AlertDialog.Builder(activity)
                     .setMessage(R.string.update_permission)
@@ -117,12 +113,6 @@ final class AppUpdate {
                 if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("Update cache unavailable");
                 downloadApk(url, target);
                 verifyApk(activity, target);
-                if (!BackupManager.hasFolder(activity)) {
-                    throw new IOException("Hãy chọn thư mục sao lưu trước khi cập nhật");
-                }
-                // Keep the currently installed, signature-verified APK outside app-private storage
-                // before handing the new package to Android's installer.
-                BackupManager.archiveInstalledApk(activity);
                 finish(activity, progress, () -> install(activity, target));
             } catch (Exception e) {
                 target.delete();
