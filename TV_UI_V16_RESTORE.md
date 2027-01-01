@@ -65,34 +65,43 @@ Không tuyên bố UI đã đạt nếu chưa build và chạy thử trên Andro
 - Phiên bản mã nguồn: versionName 1.7.5, versionCode 16. Chưa xác minh build hoặc hành vi runtime.
 
 
-## v1.7.7 — Tăng độ an toàn phục hồi IPTV và chuẩn bị sao lưu/rollback
+## v1.7.4 — Gộp tính năng IPTV, nhật ký phiên bản và sao lưu/rollback
 
-### Khôi phục IPTV
-- Giữ cơ chế watchdog cho M3U: kiểm tra mỗi 2 giây, phát hiện vị trí phát không tiến triển trong 20 giây hoặc buffering kéo dài 30 giây.
-- Khi phát hiện đứng luồng hoặc Media3 báo lỗi, tải lại URL của kênh hiện tại ngay trong Player; không yêu cầu thoát Player và mở lại kênh.
-- Mỗi lần đổi kênh hoặc chủ động khởi chạy lại luồng sẽ tăng generation token. Retry đã lên lịch của kênh trước bị vô hiệu hóa, không được phép khởi động nhầm kênh mới.
-- Retry chờ phải tôn trọng thao tác tạm dừng của người dùng; không tự phát lại khi người dùng đã pause.
-- Giới hạn tối đa 3 lượt phục hồi liên tiếp, thời gian chờ 3 / 6 / 10 giây. Sau khi hết lượt, ghi P006 và hiển thị lựa chọn xử lý thủ công; không lặp vô hạn.
-- Tiếp tục phân biệt P001 đứng hình, P002 buffering kéo dài, P003 lỗi mạng, P004 lỗi HTTP/nguồn từ chối, P006 hết lượt khôi phục và P007 lỗi Media3/giải mã.
+> Đây là phiên bản kế tiếp sau release ổn định v1.7.3 / versionCode 14. Các nhãn 1.7.5–1.7.7 ở những ghi chú triển khai phía trên là mốc làm việc chưa phát hành; tính năng được gộp lại vào v1.7.4 / versionCode 15 theo yêu cầu.
+
+### IPTV trong Player
+- Danh sách kênh M3U được cache theo sourceId; không truyền toàn bộ playlist qua Intent. Có fallback tải lại playlist nếu cache mất sau khi tiến trình bị tạo lại.
+- Nút **Danh sách kênh** trên thanh điều khiển; UP khi controls ẩn mở drawer. Video tiếp tục phát phía sau; UP/DOWN duyệt, OK xác nhận đổi kênh, BACK/LEFT đóng drawer.
+- Watchdog kiểm tra mỗi 2 giây; phát hiện vị trí phát không tiến triển trong 20 giây hoặc buffering liên tục 30 giây.
+- Tự tải lại URL kênh hiện tại trong Player, tối đa 3 lượt, delay 3/6/10 giây. Khi đổi kênh, retry cũ bị vô hiệu hóa; khi người dùng pause, retry không tự phát lại.
+- Cần kiểm thử đặc biệt qua mốc 24 phút 07 giây trên các kênh đã từng đứng hình. Chưa xác nhận lỗi đã được khắc phục khi chưa chạy trên thiết bị thật.
 
 ### Nhật ký lỗi theo phiên bản
-- Mỗi bản ghi mới lưu versionName và versionCode của ứng dụng tại thời điểm lỗi phát sinh.
-- Khi xem log, hiển thị phiên bản ngay cạnh thời gian và mã lỗi. Các log cũ chưa có metadata phiên bản được hiển thị là chưa xác định, không tự suy đoán.
+- Mỗi log mới ghi versionName và versionCode tại thời điểm phát sinh.
+- Giới hạn 200 mục trong bộ nhớ ứng dụng; khi sao lưu, log được đưa vào backup JSON và xuất thêm thành các file riêng theo versionName/versionCode.
+- Không lưu URL luồng hoặc thông tin xác thực.
 
-### Sao lưu và rollback — phạm vi đã thống nhất, cần triển khai/kiểm thử
-- Chỉ sao lưu cài đặt ứng dụng và lịch sử/danh sách đang xem, bao gồm tiến độ xem và mốc bỏ qua quảng cáo (QC).
-- Không sao lưu danh sách nguồn phim/IPTV vì được cập nhật online.
-- Trước khi uninstall để rollback, phải xuất dữ liệu ra thư mục dùng chung do người dùng chọn và xác minh file sao lưu; nếu sao lưu thất bại thì không được tiếp tục gỡ ứng dụng.
-- Kho APK dự phòng giữ 2 bản gần nhất và cho phép ghim một APK ổn định; APK dự phòng phải nằm ngoài vùng dữ liệu riêng của ứng dụng để không bị xóa khi uninstall.
-- Rollback cài APK cũ sau khi gỡ bản hiện tại, do đó không cần giả lập versionCode cao hơn cho APK cũ. Người dùng phải xác nhận uninstall/cài đặt và phục hồi dữ liệu.
-- Log lỗi được xuất/lưu riêng theo phiên bản ra thư mục dùng chung trước khi uninstall; không bị ghi đè khi cập nhật hoặc rollback và vẫn còn sau khi gỡ ứng dụng.
-- Phải kiểm tra tương thích schema khi phục hồi dữ liệu giữa các phiên bản; không giả định bản cũ luôn đọc được dữ liệu mới.
+### Sao lưu và phục hồi dữ liệu
+- Người dùng chọn thư mục dùng chung bằng Storage Access Framework; file nằm ngoài vùng dữ liệu riêng để còn sau khi uninstall.
+- Backup gồm: cài đặt ứng dụng (bao gồm hidden categories, lựa chọn server, tự chuyển tập và các mốc skip QC), watch history, episode/position, các mục đã đánh dấu bỏ khỏi danh sách, và playback logs.
+- Không backup sources.json, danh sách nguồn hoặc URL sources vì nguồn được tải online. Giữ nguyên URL nguồn đang có trên máy khi restore nếu vẫn tồn tại; sau uninstall cài mới, ứng dụng dùng nguồn online mặc định.
+- Backup JSON có packageName, schema, versionName/versionCode, thời điểm tạo; đọc lại và xác minh manifest/settings/history trước khi coi backup thành công.
+- Restore chỉ nhận đúng package và schema được hỗ trợ; settings được phục hồi mà không ghi đè URL nguồn online; watch history được thay thế theo bản backup; logs được hợp nhất và khử trùng lặp.
 
-### Kiểm thử bắt buộc
-- Để IPTV chạy liên tục qua mốc 24 phút 07 giây và lâu hơn trên nhiều kênh; xác nhận không bị đứng luồng hoặc tự phục hồi đúng kênh.
-- Mô phỏng mất mạng, buffering kéo dài, HTTP error, Media3 playback error; kiểm tra số lần retry và P006 sau khi hết lượt.
-- Đổi kênh trong thời gian đang chờ retry; xác nhận retry cũ không làm phát lại kênh trước hoặc can thiệp kênh mới.
-- Pause trong thời gian đang chờ retry; xác nhận app không tự phát lại.
-- Kiểm tra log mới hiển thị đúng versionName/versionCode; log cũ vẫn đọc được.
-- Kiểm thử đầy đủ export/import settings, watch history/progress, mốc bỏ qua QC, kho APK và rollback trước khi phát hành.
-- Chưa build hoặc kiểm thử runtime; không tuyên bố các thay đổi đã được xác minh.
+### APK dự phòng và rollback
+- Trước khi cài OTA, ứng dụng sao lưu APK đang cài vào thư mục dùng chung. Nếu chưa chọn thư mục, OTA bị chặn và yêu cầu chọn trước.
+- Giữ tối đa 2 APK không ghim gần nhất; cho phép ghim duy nhất một APK ổn định. APK ghim không bị tự xóa.
+- Rollback tạo và xác minh backup dữ liệu/log trước, sau đó hướng dẫn người dùng gỡ app hiện tại, cài APK đã chọn từ trình quản lý tệp, mở app, cấp lại quyền thư mục và phục hồi file backup.
+- Android thu hồi quyền SAF khi uninstall; người dùng phải chọn lại cùng thư mục sau khi cài lại.
+- Android không cho cài đè APK có versionCode thấp hơn; uninstall trước khi cài APK cũ nên không cần giả lập versionCode tăng.
+- **Giới hạn lần rollback đầu tiên:** release ổn định v1.7.3 / code14 chưa có giao diện nhập backup. Vì vậy v1.7.4 có thể xuất backup nhưng khi rollback về đúng APK v1.7.3, APK đó không thể phục hồi dữ liệu qua giao diện. Muốn bảo toàn dữ liệu ngay trong lần rollback đầu tiên cần có một APK recovery dựa trên mã nguồn v1.7.3 nhưng bổ sung trình nhập backup; chưa tạo APK recovery này.
+
+### Kiểm thử bắt buộc trước phát hành
+- Build release local và xác minh package, versionName 1.7.4, versionCode 15, chữ ký.
+- IPTV: chạy qua 24:07 và trên 30 phút; lỗi mạng, buffering, HTTP/Media3; đổi kênh khi retry chờ; pause/resume; retry exhaustion; drawer D-pad.
+- Backup: chọn folder, ghi file, đọc kiểm chứng, kiểm tra settings, skip QC, history/progress, log phiên bản.
+- Restore: dữ liệu hợp lệ, file sai package/schema, file hỏng, thư mục bị thu hồi quyền, dữ liệu history rỗng và history nhiều mục.
+- APK: lưu APK hiện tại trước OTA, giữ 2 bản gần nhất, ghim/bỏ ghim, bảo đảm chỉ một bản ghim, không xóa APK ghim.
+- Rollback: tạo backup thành công mới cho phép tiếp tục; sao lưu lỗi phải dừng; xác nhận uninstall/cài thủ công; cấp lại quyền folder; restore và đối chiếu dữ liệu.
+- Không chạy GitHub Actions để verify/build. Chỉ dùng workflow release khi người dùng yêu cầu phát hành rõ ràng.
+- Hiện chưa có local build hoặc kiểm thử runtime; các mục trên vẫn là cổng kiểm thử bắt buộc.
