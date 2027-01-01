@@ -983,9 +983,13 @@ public final class MainActivity extends Activity {
     }
 
     private void confirmRollback(String apkName) {
+        String warning = getString(R.string.backup_rollback_warning, apkName);
+        if (!BackupManager.supportsRestore(apkName)) {
+            warning += "\\n\\n" + getString(R.string.backup_rollback_legacy_warning);
+        }
         new AlertDialog.Builder(this)
                 .setTitle(R.string.backup_rollback_title)
-                .setMessage(getString(R.string.backup_rollback_warning, apkName))
+                .setMessage(warning)
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.backup_prepare_rollback, (dialog, which) -> {
                     if (!BackupManager.hasFolder(this)) {
@@ -996,11 +1000,15 @@ public final class MainActivity extends Activity {
                     IO.execute(() -> {
                         try {
                             BackupManager.createBackup(this);
-                            runOnUiThread(() -> new AlertDialog.Builder(this)
-                                    .setTitle(R.string.backup_rollback_steps_title)
-                                    .setMessage(getString(R.string.backup_rollback_steps, apkName))
-                                    .setPositiveButton(android.R.string.ok, null)
-                                    .show());
+                            runOnUiThread(() -> {
+                                int steps = BackupManager.supportsRestore(apkName)
+                                        ? R.string.backup_rollback_steps : R.string.backup_rollback_steps_legacy;
+                                new AlertDialog.Builder(this)
+                                        .setTitle(R.string.backup_rollback_steps_title)
+                                        .setMessage(getString(steps, apkName))
+                                        .setPositiveButton(android.R.string.ok, null)
+                                        .show();
+                            });
                         } catch (Exception error) {
                             runOnUiThread(() -> new AlertDialog.Builder(this)
                                     .setTitle(R.string.backup_failed_title)
