@@ -31,6 +31,7 @@
     <string name="backup_choose_folder">Chọn thư mục lưu dự phòng</string>
     <string name="backup_now">Sao lưu cài đặt và danh sách đang xem</string>
     <string name="backup_restore_action">Phục hồi dữ liệu</string>
+    <string name="backup_restore_confirm">Phục hồi sẽ thay thế cài đặt, danh sách đang xem và tiến độ hiện tại bằng dữ liệu trong file đã chọn. Nguồn phim vẫn được tải online. Bạn có muốn tiếp tục?</string>
     <string name="backup_manage_apks">Quản lý APK dự phòng</string>
     <string name="backup_choose_folder_first">Hãy chọn thư mục lưu dự phòng trước.</string>
     <string name="backup_folder_selected">Đã chọn thư mục dự phòng. File sẽ còn lại sau khi gỡ ứng dụng.</string>
