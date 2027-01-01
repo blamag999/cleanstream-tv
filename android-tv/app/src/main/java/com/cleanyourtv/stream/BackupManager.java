@@ -71,10 +71,14 @@ final class BackupManager {
     static boolean hasFolder(Context context) {
         Uri tree = treeUri(context);
         if (tree == null) return false;
-        try (Cursor ignored = queryChildren(context, tree)) {
-            return true;
+        Cursor cursor = null;
+        try {
+            cursor = queryChildren(context, tree);
+            return cursor != null;
         } catch (Exception e) {
             return false;
+        } finally {
+            if (cursor != null) cursor.close();
         }
     }
 
@@ -334,15 +338,17 @@ final class BackupManager {
         }
     }
 
-    private static Cursor queryChildren(Context context, Uri tree) {
+    private static Cursor queryChildren(Context context, Uri tree) throws IOException {
         Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(
                 tree, DocumentsContract.getTreeDocumentId(tree));
-        return context.getContentResolver().query(children,
+        Cursor cursor = context.getContentResolver().query(children,
                 new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                         DocumentsContract.Document.COLUMN_DISPLAY_NAME,
                         DocumentsContract.Document.COLUMN_MIME_TYPE,
                         DocumentsContract.Document.COLUMN_LAST_MODIFIED},
                 null, null, null);
+        if (cursor == null) throw new IOException("Không đọc được thư mục sao lưu");
+        return cursor;
     }
 
     private static Uri treeUri(Context context) {
