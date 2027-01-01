@@ -39,7 +39,7 @@ jobs:
           bash ./gradlew :app:testReleaseUnitTest :app:assembleRelease --no-daemon --console=plain
           apk="app/build/outputs/apk/release/app-release.apk"
           test -s "$apk"
-          metadata="$ANDROID_HOME/build-tools/34.0.0/aapt dump badging "$apk""
+          metadata="$("$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$apk")"
           grep -F "name='com.cleanyourtv.stream'" <<< "$metadata" >/dev/null
           grep -F "versionName='1.7.2'" <<< "$metadata" >/dev/null
           grep -F "versionCode='12'" <<< "$metadata" >/dev/null
