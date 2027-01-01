@@ -42,7 +42,7 @@ jobs:
           metadata="$("$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$apk")"
           grep -F "name='com.cleanyourtv.stream'" <<< "$metadata" >/dev/null
           grep -F "versionName='1.7.2'" <<< "$metadata" >/dev/null
-          grep -F "versionCode='12'" <<< "$metadata" >/dev/null
+          grep -F "versionCode='13'" <<< "$metadata" >/dev/null
 
       - name: Upload verification APK (debug-signed, not for release)
         uses: actions/upload-artifact@v4
