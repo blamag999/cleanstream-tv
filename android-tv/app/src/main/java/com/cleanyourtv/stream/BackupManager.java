@@ -181,7 +181,10 @@ final class BackupManager {
                 }
             }
         }
-        Collections.sort(names, Collections.reverseOrder());
+        names.sort((a, b) -> {
+            int byCode = Long.compare(apkVersionCode(b), apkVersionCode(a));
+            return byCode != 0 ? byCode : b.compareTo(a);
+        });
         return names;
     }
 
@@ -340,7 +343,10 @@ final class BackupManager {
                 docs.add(new ApkDocument(name, uri, cursor.getLong(modifiedCol)));
             }
         }
-        docs.sort((a, b) -> Long.compare(b.modified, a.modified));
+        docs.sort((a, b) -> {
+            int byCode = Long.compare(apkVersionCode(b.name), apkVersionCode(a.name));
+            return byCode != 0 ? byCode : Long.compare(b.modified, a.modified);
+        });
         for (int i = 2; i < docs.size(); i++) {
             DocumentsContract.deleteDocument(context.getContentResolver(), docs.get(i).uri);
         }
@@ -444,6 +450,15 @@ final class BackupManager {
         int count;
         while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
         return out.toByteArray();
+    }
+
+    private static long apkVersionCode(String name) {
+        if (name == null) return -1L;
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("-c([0-9]+)(?:\\.pinned)?\\.apk$").matcher(name);
+        if (!matcher.find()) return -1L;
+        try { return Long.parseLong(matcher.group(1)); }
+        catch (NumberFormatException ignored) { return -1L; }
     }
 
     private static String safeVersion(String version) {
