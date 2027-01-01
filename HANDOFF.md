@@ -5,6 +5,7 @@
 - Phiên bản chức năng kế tiếp: **v1.7.8 / code20**.
 - Danh sách TV/IPTV đổi từ nhãn viết tắt hai cột sang logo kênh và tên đầy đủ bên dưới.
 - Bố cục ba kênh mỗi hàng; logo dùng FIT_CENTER để giữ tỷ lệ và tránh cắt logo.
+- Panel danh sách dùng nền xanh bán trong suốt, gradient và viền sáng kiểu kính mờ để giảm che khuất video. Đây là hiệu ứng kính giả lập; chưa có blur nền video thực sự.
 - Focus D-pad được cập nhật theo chỉ số hàng/cột mới, ưu tiên focus đúng kênh đang phát.
 - Giữ nguyên hành vi chọn kênh, đóng danh sách và phát luồng.
 - Đã cập nhật README và versionName/versionCode.
