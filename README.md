@@ -9,6 +9,6 @@
 
 ## Phát hành Android TV
 
-Tăng `versionName` và `versionCode`. Khi có yêu cầu phát hành, chạy thủ công workflow **Build Android TV release** trên `main`, nhập `versionName`. Workflow build APK đã ký và đính kèm `QuayPhim-TV.apk` vào Release `vX.Y.Z`. Test chỉ chạy ở máy local.
+Tăng `versionName` và `versionCode`. Khi có yêu cầu phát hành, chạy thủ công workflow **Build Android TV release** trên nhánh phát hành tương ứng và nhập `versionName`. Với bản kiểm tra giao diện phục hồi, chọn nhánh `restore-v1.6-ui-fix` và phiên bản `1.7.1`. Workflow build APK đã ký và đính kèm `QuayPhim-TV.apk` vào Release `vX.Y.Z`. Test chỉ chạy ở máy local.
 
 Trên TV, mở **Cài đặt → Kiểm tra cập nhật ứng dụng**.
