@@ -531,34 +531,52 @@ public final class PlayerActivity extends Activity {
     private void renderLiveChannelRows() {
         if (liveChannelRows == null) return;
         liveChannelRows.removeAllViews();
-        Set<String> usedLabels = new HashSet<>();
-        for (int i = 0; i < liveChannels.size(); i += 2) {
+        for (int i = 0; i < liveChannels.size(); i += 3) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            rowParams.bottomMargin = dp(6);
+            rowParams.bottomMargin = dp(10);
             liveChannelRows.addView(row, rowParams);
-            for (int column = 0; column < 2 && i + column < liveChannels.size(); column++) {
+            for (int column = 0; column < 3 && i + column < liveChannels.size(); column++) {
                 SourceConfig.MediaItem channel = liveChannels.get(i + column);
                 boolean active = item != null && item.id.equals(channel.id);
-                String label = shortChannelLabel(channel.title, usedLabels);
-                TextView cell = new TextView(this);
-                cell.setText((active ? "▶ " : "") + label);
-                cell.setTextColor(0xFFFFFFFF);
-                cell.setTextSize(17);
-                cell.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
+                LinearLayout cell = new LinearLayout(this);
+                cell.setOrientation(LinearLayout.VERTICAL);
                 cell.setGravity(Gravity.CENTER);
-                cell.setContentDescription(channel.title);
-                cell.setPadding(dp(6), 0, dp(6), 0);
-                cell.setMinHeight(dp(58));
+                cell.setPadding(dp(5), dp(7), dp(5), dp(7));
                 cell.setFocusable(true);
                 cell.setClickable(true);
-                cell.setSingleLine(true);
-                cell.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 cell.setBackgroundColor(active ? 0xFF29445F : 0xFF1D2A3A);
+                cell.setContentDescription(channel.title);
                 cell.setOnFocusChangeListener((view, focused) ->
                         view.setBackgroundColor(focused ? 0xFF426B91 : active ? 0xFF29445F : 0xFF1D2A3A));
+
+                android.widget.ImageView logo = new android.widget.ImageView(this);
+                logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+                logo.setAdjustViewBounds(false);
+                logo.setContentDescription(channel.title);
+                LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, dp(62));
+                cell.addView(logo, logoParams);
+                ImageLoader.load(logo, channel.poster, true);
+
+                TextView name = new TextView(this);
+                name.setText(channel.title == null || channel.title.trim().isEmpty()
+                        ? "TV" : channel.title.trim());
+                name.setTextColor(0xFFFFFFFF);
+                name.setTextSize(12);
+                name.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
+                name.setGravity(Gravity.CENTER);
+                name.setSingleLine(true);
+                name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                name.setPadding(0, dp(5), 0, 0);
+                cell.addView(name, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+                if (active) {
+                    name.setText("▶ " + name.getText());
+                }
                 cell.setOnClickListener(v -> selectLiveChannel(channel));
                 LinearLayout.LayoutParams cellParams = new LinearLayout.LayoutParams(
                         0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -567,24 +585,6 @@ public final class PlayerActivity extends Activity {
                 row.addView(cell, cellParams);
             }
         }
-    }
-
-    private String shortChannelLabel(String title, Set<String> used) {
-        String clean = title == null ? "" : title.trim().replaceAll("\\s+", " ");
-        if (clean.isEmpty()) clean = "TV";
-        int count = clean.codePointCount(0, clean.length());
-        int end = clean.offsetByCodePoints(0, Math.min(4, count));
-        String base = clean.substring(0, end).toUpperCase(java.util.Locale.ROOT);
-        String candidate = base;
-        int suffix = 2;
-        while (used.contains(candidate)) {
-            int extraEnd = clean.offsetByCodePoints(0, Math.min(4 + suffix - 1, count));
-            candidate = clean.substring(0, extraEnd).toUpperCase(java.util.Locale.ROOT);
-            if (used.contains(candidate)) candidate = base + suffix;
-            suffix++;
-        }
-        used.add(candidate);
-        return candidate;
     }
 
     private void showLiveChannels() {
