@@ -1,18 +1,15 @@
 # HANDOFF — Quầy Phim TV
 
-- Repo: `blamag999/cleanstream-tv`; stable v1.7.3 / code14, tag/APK gốc giữ nguyên.
-- Nhánh làm việc: `ui/live-channel-logo-grid`, PR #10.
-- Phiên bản chức năng kế tiếp: **v1.7.10 / code22**.
-- Danh sách TV/IPTV hiển thị logo và tên đầy đủ bên dưới, bố cục ba kênh mỗi hàng; logo FIT_CENTER.
-- Panel danh sách dùng nền xanh bán trong suốt, gradient và viền sáng kiểu kính mờ; đây là hiệu ứng giả lập, chưa blur video thực.
-- Focus D-pad theo hàng/cột, ưu tiên kênh đang phát.
-- Nút Play/Pause và Danh sách kênh trên TV player được gom thành một cụm canh giữa.
-- Player tự ẩn thanh điều khiển sau **5 giây** (app/src/main/res/layout/activity_player.xml).
-- Khi thanh điều khiển đang hiện, nhấn Back chỉ ẩn thanh và đưa focus về player; không tính là lần xác nhận thoát.
-- Khi thanh đã ẩn, vẫn giữ cơ chế nhấn Back hai lần trong 2 giây để thoát kênh/phim.
-- Khi panel danh sách kênh mở, Back chỉ đóng panel.
-- Đã tăng versionName/versionCode lên 1.7.10 / 22 cho thay đổi hành vi điều khiển.
-- README đã cập nhật; stable v1.7.3 và tag/APK không thay đổi.
+- Repo: `blamag999/cleanstream-tv`.
+- Nhánh làm việc: `ui/pro-player-selection-icons-versioning`; chưa merge, chưa tạo release.
+- Stable đã phát hành: v1.7.7 / versionCode 19.
+- Chọn tập và Danh sách kênh dùng icon vector riêng `ic_select_content` (khung phim + danh sách).
+- Nguồn phát dùng icon vector `ic_select_source` (màn hình + sơ đồ kết nối).
+- Thay icon Android mặc định trong nhóm quick controls của PlayerActivity.
+- Gradle lấy RELEASE_VERSION và RELEASE_VERSION_CODE từ environment; mặc định local là stable v1.7.7/code19.
+- Workflow vẫn tự tính bản kế tiếp từ tag và APK release mới nhất; không sửa file Gradle trong runner.
+- Bản kế tiếp chỉ được xác định trong workflow, không commit version tăng trước, tránh code/name xung đột.
+- Workflow chưa chạy; không build/test qua Actions.
 - Chưa chạy Gradle build, unit tests, emulator hoặc Android TV thực tế.
-- Không chạy GitHub Actions để verify; chưa tạo release/merge.
-- Bước tiếp theo: build local và thử Back với thanh điều khiển hiện/ẩn, panel danh sách kênh mở, và xác nhận thoát hai lần.
+- README đã ghi lại trạng thái stable và quy tắc version.
+- Bước tiếp theo: review diff, build local; chỉ chạy workflow khi người dùng yêu cầu.
