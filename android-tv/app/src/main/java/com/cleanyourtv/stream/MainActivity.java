@@ -985,7 +985,7 @@ public final class MainActivity extends Activity {
     private void confirmRollback(String apkName) {
         String warning = getString(R.string.backup_rollback_warning, apkName);
         if (!BackupManager.supportsRestore(apkName)) {
-            warning += "\\n\\n" + getString(R.string.backup_rollback_legacy_warning);
+            warning += "\n\n" + getString(R.string.backup_rollback_legacy_warning);
         }
         new AlertDialog.Builder(this)
                 .setTitle(R.string.backup_rollback_title)
