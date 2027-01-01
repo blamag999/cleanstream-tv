@@ -74,11 +74,6 @@ jobs:
             exit 1
           fi
 
-          sed -i -E \
-            -e "s/^([[:space:]]*versionCode[[:space:]]+)[0-9]+/\\1$next_code/" \
-            -e "s/^([[:space:]]*versionName[[:space:]]+)'[^']+'/\\1'$release_version'/" \
-            android-tv/app/build.gradle
-
           echo "version=$release_version" >> "$GITHUB_OUTPUT"
           echo "code=$next_code" >> "$GITHUB_OUTPUT"
           echo "release_tag=$release_tag" >> "$GITHUB_OUTPUT"
