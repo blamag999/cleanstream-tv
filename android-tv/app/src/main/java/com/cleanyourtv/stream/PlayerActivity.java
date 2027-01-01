@@ -117,7 +117,7 @@ public final class PlayerActivity extends Activity {
                 liveStableSince = 0L;
                 liveReadySince = 0L;
                 if (liveBufferingSince == 0L) liveBufferingSince = now;
-                if (liveHasReachedReady && liveRecoveryBufferGraceUntil > 0L) {
+                if (liveRecoveryBufferGraceUntil > 0L) {
                     if (now >= liveRecoveryBufferGraceUntil) {
                         liveRecoveryBufferGraceUntil = 0L;
                         attemptLiveRecovery("P002", "Luồng vẫn chưa ổn định sau 30 giây kể từ lần tải lại");
