@@ -718,9 +718,11 @@ public final class PlayerActivity extends Activity {
                         } else {
                             // Cancel a pending recovery when the user pauses. Resuming later
                             // must not trigger a stale retry that was queued before the pause.
-                            if (liveRecoveryRunnable != null) {
-                                handler.removeCallbacks(liveRecoveryRunnable);
+                            if (liveRecoveryRunnable != null || liveRecoveryInProgress) {
+                                if (liveRecoveryRunnable != null) handler.removeCallbacks(liveRecoveryRunnable);
                                 liveRecoveryRunnable = null;
+                                // Also invalidate an M3U refresh already running on the IO executor.
+                                livePlaybackGeneration++;
                             }
                             liveRecoveryInProgress = false;
                             liveNotPlayingSince = 0L;
