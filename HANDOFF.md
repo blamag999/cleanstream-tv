@@ -1,32 +1,28 @@
 # HANDOFF — QuayPhim TV
 
 - Repository: `blamag999/cleanstream-tv`.
-- Main contains merged v1.7.3.1 Recovery Importer, versionCode 15.
-- Stable release v1.7.3 / versionCode 14 and its original APK/tag remain unchanged.
+- Stable release: v1.7.3 / versionCode 14; original tag and APK unchanged.
+- Work branch: `fix/release-workflow-version-validation`.
+- Prepared app version: v1.7.4 / versionCode 16 (not released).
 
 ## Implemented
-- TV-friendly RecoveryActivity file picker and confirmation.
-- Validates backup packageName, schema, settings, watchHistory and playbackLogs.
-- Restores cleanstream_prefs, watch_history and playback_diagnostics.
-- Recovery entry added to Settings; activity is non-exported.
-- README updated with current product scope and versioning policy.
+- Recovery importer remains included: TV file picker, backup validation and restore of settings/history/playback logs.
+- Release workflow now accepts three-part versions and checks requested version against `android-tv/app/build.gradle`.
+- APK metadata verification reads expected versionCode from Gradle instead of hardcoding 14.
+- Default workflow input and app Gradle version aligned to v1.7.4 / code 16.
 
-## Verification status
-- No local Gradle build, APK build/signing or Android TV device test has been run.
-- No real backup import test has been performed.
-- Use only the exact signing identity used for official releases; debug signing is not acceptable for OTA.
-- Original v1.7.3 APK SHA-256: `9ea71032dbfa01db2520bedec91165afc606d9ea83fe856ca6aadb5cf04ac8f9`.
+## Workflow failure diagnosis
+- Runs #17 and #18 failed at `Validate release input`, before Java/SDK/Gradle.
+- Run #17 supplied 1.7.3.1; run #18 supplied 1.7.4.
+- Root cause: workflow hardcoded `RELEASE_VERSION == 1.7.3`; it also only accepted X.Y.Z.
+- A second latent failure was found: APK check hardcoded versionCode 14 while Gradle had versionCode 15 and versionName 1.7.3.1.
+- Fix compares workflow input to Gradle versionName and verifies APK versionCode against Gradle.
 
-## Version policy
-- Next functional release target: v1.7.4; versionCode must be greater than 15 (expected 16, verify release history before committing).
-- After v1.7.4 is successfully released, subsequent functional changes/fixes advance to v1.7.5, v1.7.6, etc.
-- Do not use four-part version names such as 1.7.3.1 for future releases.
-- Merge/sync-only changes do not increment versionName or versionCode.
-- Confirm PR #4 scope separately; do not merge it without explicit approval.
-
-## Next
-1. Inspect release workflow/version inputs and confirm next versionCode.
-2. Build locally with official signing configuration in a secure environment.
-3. Test OTA from v1.7.3 and import a real backup.
-4. Do not use GitHub Actions for verification; invoke release workflow only when explicitly requested.
-5. Do not merge, release, or replace existing release assets without approval.
+## Verification / next
+- No GitHub Actions run was started; workflow is for release only, not verification.
+- No local Android build or signed APK test has been run.
+- Review branch diff and validate YAML/shell locally before merging.
+- After approval, merge the fix; only invoke release workflow when explicitly requested.
+- Confirm official signing secrets/certificate remain configured; debug signing is not acceptable.
+- After successful v1.7.4 release, next functional releases advance to v1.7.5, v1.7.6, etc.
+- Merge/sync-only changes do not increment version.
