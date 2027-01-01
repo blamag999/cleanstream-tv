@@ -338,6 +338,9 @@ public final class PlayerActivity extends Activity {
         }
         if (isLiveSource()) {
             liveChannelButton = addSelectionButton(R.string.live_channels, Gravity.END, this::showLiveChannels);
+            if (liveChannelButton != null) {
+                liveChannelButton.setVisibility(liveChannels.isEmpty() ? View.GONE : View.VISIBLE);
+            }
         } else if (episodeIndex >= 0 && episodeIndex < episodes.size()
                 && episodes.get(episodeIndex).size() > 1) {
             addSelectionButton(R.string.choose_stream, Gravity.END, this::showServers);
@@ -424,7 +427,9 @@ public final class PlayerActivity extends Activity {
             row.setClickable(true);
             row.setSingleLine(true);
             row.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            row.setBackgroundResource(R.drawable.tv_menu_row_bg);
+            row.setBackgroundColor(active ? 0xFF29445F : 0xFF1D2A3A);
+            row.setOnFocusChangeListener((view, focused) ->
+                    view.setBackgroundColor(focused ? 0xFF426B91 : active ? 0xFF29445F : 0xFF1D2A3A));
             row.setOnClickListener(v -> selectLiveChannel(channel));
             liveChannelRows.addView(row, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
