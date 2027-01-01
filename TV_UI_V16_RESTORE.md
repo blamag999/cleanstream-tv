@@ -86,7 +86,7 @@ Không tuyên bố UI đã đạt nếu chưa build và chạy thử trên Andro
 - Backup gồm: cài đặt ứng dụng (bao gồm hidden categories, lựa chọn server, tự chuyển tập và các mốc skip QC), watch history, episode/position, các mục đã đánh dấu bỏ khỏi danh sách, và playback logs.
 - Không backup sources.json hoặc danh sách nguồn phim/IPTV vì nguồn được tải online. Có backup tùy chọn URL sources.json do người dùng cấu hình vì đây là một thiết lập ứng dụng, không phải bản sao danh sách nguồn.
 - Backup JSON có packageName, schema, versionName/versionCode, thời điểm tạo; đọc lại và xác minh manifest/settings/history trước khi coi backup thành công.
-- Restore chỉ nhận đúng package và schema được hỗ trợ; settings được phục hồi mà không ghi đè URL nguồn online; watch history được thay thế theo bản backup; logs được hợp nhất và khử trùng lặp.
+- Restore chỉ nhận đúng package, schema và đủ các phần settings/history/logs; settings và URL sources.json tùy chỉnh được phục hồi; watch history được thay thế theo bản backup; logs được hợp nhất và khử trùng lặp.
 
 ### APK dự phòng và rollback
 - Trước khi cài OTA, ứng dụng sao lưu APK đang cài vào thư mục dùng chung. Nếu chưa chọn thư mục, OTA bị chặn và yêu cầu chọn trước.
