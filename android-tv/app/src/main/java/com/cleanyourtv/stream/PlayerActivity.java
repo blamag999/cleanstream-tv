@@ -604,9 +604,16 @@ public final class PlayerActivity extends Activity {
         final int focusIndex = selected;
         liveChannelPanel.post(() -> {
             if (!liveChannelDrawerOpen || liveChannelRows.getChildCount() == 0) return;
-            View row = liveChannelRows.getChildAt(Math.min(focusIndex, liveChannelRows.getChildCount() - 1));
-            row.requestFocus();
-            row.requestRectangleOnScreen(new android.graphics.Rect(0, 0, row.getWidth(), row.getHeight()), false);
+            int rowIndex = Math.min(focusIndex / 3, liveChannelRows.getChildCount() - 1);
+            View row = liveChannelRows.getChildAt(rowIndex);
+            if (row instanceof ViewGroup && ((ViewGroup) row).getChildCount() > 0) {
+                View cell = ((ViewGroup) row).getChildAt(focusIndex % 3);
+                if (cell != null) {
+                    cell.requestFocus();
+                    cell.requestRectangleOnScreen(
+                            new android.graphics.Rect(0, 0, cell.getWidth(), cell.getHeight()), false);
+                }
+            }
         });
     }
 
