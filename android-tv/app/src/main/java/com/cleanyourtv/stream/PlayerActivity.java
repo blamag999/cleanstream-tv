@@ -88,6 +88,7 @@ public final class PlayerActivity extends Activity {
     private long liveRecoveryStartedAt;
     private int liveRecoveryCount;
     private boolean liveRecoveryInProgress;
+    private boolean liveRecoveryExhausted;
     private boolean liveWatchdogStarted;
     private Runnable liveRecoveryRunnable;
     // Invalidates delayed retries whenever the user changes channel or playback is restarted.
@@ -95,7 +96,7 @@ public final class PlayerActivity extends Activity {
 
     private final Runnable liveWatchdog = new Runnable() {
         @Override public void run() {
-            if (!started || !isLiveSource() || player == null || isFinishing()) return;
+            if (!started || !isLiveSource() || player == null || isFinishing() || liveRecoveryExhausted) return;
             if (liveRecoveryInProgress || !player.getPlayWhenReady()) {
                 handler.postDelayed(this, 2_000L);
                 return;
@@ -156,6 +157,7 @@ public final class PlayerActivity extends Activity {
             PlaybackErrorLog.add(this, "P006", item == null ? "Kênh TV" : item.title,
                     code + ": " + detail, liveRecoveryCount, "Khôi phục tự động thất bại");
             liveRecoveryInProgress = false;
+            liveRecoveryExhausted = true;
             Toast.makeText(this, "P006 · Không thể tự khôi phục. Mở Nhật ký lỗi trong Cài đặt.", Toast.LENGTH_LONG).show();
             showPlaybackError();
             return;
@@ -680,6 +682,7 @@ public final class PlayerActivity extends Activity {
             liveWatchdogStarted = false;
             liveRecoveryCount = 0;
             liveRecoveryInProgress = false;
+            liveRecoveryExhausted = false;
             liveBufferingSince = 0L;
             liveNotPlayingSince = 0L;
             liveRecoveryStartedAt = 0L;
