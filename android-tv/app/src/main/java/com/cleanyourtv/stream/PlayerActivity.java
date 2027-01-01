@@ -308,6 +308,7 @@ public final class PlayerActivity extends Activity {
             for (int i = 0; i < episodes.size(); i++) {
                 if (episodes.get(i).get(0).episodeKey.equals(restoredEpisode)) {
                     episodeIndex = i;
+                    addQuickSelectionControls();
                     for (SourceConfig.StreamLink link : episodes.get(i)) {
                         if (link.server.equals(restoredServer)) {
                             startLink(link, savedPosition, playWhenReady);
