@@ -201,6 +201,14 @@ final class BackupManager {
         return findDocument(context, requireTree(context), name);
     }
 
+    static boolean supportsRestore(String apkName) {
+        if (apkName == null) return false;
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("-c([0-9]+)(?:\\.pinned)?\\.apk$").matcher(apkName);
+        return matcher.find() && Integer.parseInt(matcher.group(1)) >= 15;
+    }
+
+
     private static JSONObject exportSettings(Context context) throws JSONException {
         JSONObject out = new JSONObject();
         Map<String, ?> all = context.getSharedPreferences(SourceConfig.PREFS, Context.MODE_PRIVATE).getAll();
