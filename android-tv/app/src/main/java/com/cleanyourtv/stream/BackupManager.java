@@ -108,7 +108,7 @@ final class BackupManager {
         JSONArray allLogs = readLogs(context);
         root.put("playbackLogs", allLogs);
 
-        String stamp = new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US)
+        String stamp = new java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS", java.util.Locale.US)
                 .format(new java.util.Date());
         String name = BACKUP_PREFIX + safeVersion(manifest.optString("versionName")) + "_" + stamp + ".json";
         Uri backupFile = writeDocument(context, tree, name, "application/json",
@@ -140,9 +140,7 @@ final class BackupManager {
         }
 
         SharedPreferences settings = context.getSharedPreferences(SourceConfig.PREFS, Context.MODE_PRIVATE);
-        String onlineSourcesUrl = settings.getString(SourceConfig.KEY_SOURCES_URL, "");
-        SharedPreferences.Editor settingsEditor = settings.edit().clear()
-                .putString(SourceConfig.KEY_SOURCES_URL, onlineSourcesUrl);
+        SharedPreferences.Editor settingsEditor = settings.edit().clear();
         JSONObject savedSettings = root.optJSONObject("settings");
         if (savedSettings != null) putJsonPreferences(settingsEditor, savedSettings);
         if (!settingsEditor.commit()) throw new IOException("Không thể phục hồi cài đặt");
@@ -208,7 +206,6 @@ final class BackupManager {
         Map<String, ?> all = context.getSharedPreferences(SourceConfig.PREFS, Context.MODE_PRIVATE).getAll();
         for (Map.Entry<String, ?> entry : all.entrySet()) {
             String key = entry.getKey();
-            if (SourceConfig.KEY_SOURCES_URL.equals(key)) continue;
             Object value = entry.getValue();
             if (value instanceof Set) {
                 JSONArray array = new JSONArray();
@@ -271,7 +268,9 @@ final class BackupManager {
             JSONObject file = new JSONObject();
             file.put("version", group.getKey());
             file.put("entries", group.getValue());
-            writeDocument(context, tree, "PlaybackErrors_" + group.getKey() + ".json",
+            String stamp = new java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS", java.util.Locale.US)
+                    .format(new java.util.Date());
+            writeDocument(context, tree, "PlaybackErrors_" + group.getKey() + "_" + stamp + ".json",
                     "application/json", file.toString(2).getBytes("UTF-8"));
         }
     }
