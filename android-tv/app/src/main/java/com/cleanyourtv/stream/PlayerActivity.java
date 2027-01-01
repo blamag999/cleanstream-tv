@@ -384,8 +384,9 @@ public final class PlayerActivity extends Activity {
         }
         View backdrop = playerView.findViewById(androidx.media3.ui.R.id.exo_controls_background);
         if (backdrop != null) backdrop.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        // The native Media3 settings action is replaced by the icon in our right-side group.
         View settings = playerView.findViewById(androidx.media3.ui.R.id.exo_settings);
-        if (settings != null) settings.setOnClickListener(v -> showPlaybackSettings());
+        if (settings != null) settings.setVisibility(View.GONE);
         if (playPauseControl != null) playPauseControl.setOnClickListener(v -> {
             if (player == null) return;
             togglePlayback();
