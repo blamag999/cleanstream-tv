@@ -85,7 +85,7 @@ Không tuyên bố UI đã đạt nếu chưa build và chạy thử trên Andro
 - Trước khi uninstall để rollback, phải xuất dữ liệu ra thư mục dùng chung do người dùng chọn và xác minh file sao lưu; nếu sao lưu thất bại thì không được tiếp tục gỡ ứng dụng.
 - Kho APK dự phòng giữ 2 bản gần nhất và cho phép ghim một APK ổn định; APK dự phòng phải nằm ngoài vùng dữ liệu riêng của ứng dụng để không bị xóa khi uninstall.
 - Rollback cài APK cũ sau khi gỡ bản hiện tại, do đó không cần giả lập versionCode cao hơn cho APK cũ. Người dùng phải xác nhận uninstall/cài đặt và phục hồi dữ liệu.
-- Log lỗi được xuất/lưu riêng theo phiên bản, không bị ghi đè khi cập nhật hoặc rollback.
+- Log lỗi được xuất/lưu riêng theo phiên bản ra thư mục dùng chung trước khi uninstall; không bị ghi đè khi cập nhật hoặc rollback và vẫn còn sau khi gỡ ứng dụng.
 - Phải kiểm tra tương thích schema khi phục hồi dữ liệu giữa các phiên bản; không giả định bản cũ luôn đọc được dữ liệu mới.
 
 ### Kiểm thử bắt buộc
