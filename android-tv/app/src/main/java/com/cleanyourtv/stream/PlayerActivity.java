@@ -498,10 +498,6 @@ public final class PlayerActivity extends Activity {
         glass.setCornerRadius(dp(18));
         glass.setStroke(dp(1), 0x66D7ECFF);
         liveChannelPanel.setBackground(glass);
-        if (android.os.Build.VERSION.SDK_INT >= 31) {
-            liveChannelPanel.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
-                    dp(10), dp(10), android.graphics.Shader.TileMode.CLAMP));
-        }
         int width = Math.round(360 * getResources().getDisplayMetrics().density);
         FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
                 width, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START | Gravity.CENTER_VERTICAL);
