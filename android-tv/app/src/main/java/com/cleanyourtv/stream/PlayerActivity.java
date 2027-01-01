@@ -114,6 +114,8 @@ public final class PlayerActivity extends Activity {
             long now = SystemClock.elapsedRealtime();
             int state = player.getPlaybackState();
             if (state == Player.STATE_BUFFERING) {
+                liveStableSince = 0L;
+                liveReadySince = 0L;
                 if (liveBufferingSince == 0L) liveBufferingSince = now;
                 if (liveHasReachedReady && liveRecoveryBufferGraceUntil > 0L) {
                     if (now >= liveRecoveryBufferGraceUntil) {
