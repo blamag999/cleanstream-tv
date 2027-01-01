@@ -30,7 +30,7 @@ import java.util.Set;
 
 /**
  * User-visible backup store. Files live in a SAF-selected shared folder so they survive uninstall.
- * Source lists/URLs are deliberately excluded; they are refreshed online.
+ * Source catalogues are excluded; only the optional online sources.json URL preference is retained.
  */
 final class BackupManager {
     static final int REQUEST_FOLDER = 7101;
@@ -134,25 +134,26 @@ final class BackupManager {
             root = new JSONObject(new String(readAll(in), "UTF-8"));
         }
         JSONObject manifest = root.optJSONObject("manifest");
+        JSONObject savedSettings = root.optJSONObject("settings");
+        JSONObject savedHistory = root.optJSONObject("watchHistory");
+        JSONArray logs = root.optJSONArray("playbackLogs");
         if (manifest == null || manifest.optInt("schema", -1) != SCHEMA
-                || !context.getPackageName().equals(manifest.optString("packageName"))) {
-            throw new IOException("File sao lưu không tương thích với ứng dụng này");
+                || !context.getPackageName().equals(manifest.optString("packageName"))
+                || savedSettings == null || savedHistory == null || logs == null) {
+            throw new IOException("File sao lưu không tương thích hoặc không đầy đủ");
         }
 
         SharedPreferences settings = context.getSharedPreferences(SourceConfig.PREFS, Context.MODE_PRIVATE);
         SharedPreferences.Editor settingsEditor = settings.edit().clear();
-        JSONObject savedSettings = root.optJSONObject("settings");
-        if (savedSettings != null) putJsonPreferences(settingsEditor, savedSettings);
+        putJsonPreferences(settingsEditor, savedSettings);
         if (!settingsEditor.commit()) throw new IOException("Không thể phục hồi cài đặt");
 
         SharedPreferences history = context.getSharedPreferences("watch_history", Context.MODE_PRIVATE);
         SharedPreferences.Editor historyEditor = history.edit().clear();
-        JSONObject savedHistory = root.optJSONObject("watchHistory");
-        if (savedHistory != null) putJsonPreferences(historyEditor, savedHistory);
+        putJsonPreferences(historyEditor, savedHistory);
         if (!historyEditor.commit()) throw new IOException("Không thể phục hồi lịch sử xem");
 
-        JSONArray logs = root.optJSONArray("playbackLogs");
-        if (logs != null) mergeLogs(context, logs);
+        mergeLogs(context, logs);
     }
 
     static void archiveInstalledApk(Context context) throws Exception {
