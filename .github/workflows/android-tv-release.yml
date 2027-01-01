@@ -1,9 +1,6 @@
 name: Build Android TV APK
 
 on:
-  push:
-    branches:
-      - restore-v1.6-ui-fix
   workflow_dispatch:
     inputs:
       version:
