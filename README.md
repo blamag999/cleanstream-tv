@@ -4,7 +4,7 @@
 
 ## Bản phát hành
 - Stable mới nhất: **v1.7.3**, versionCode **14**; tag và APK gốc giữ nguyên.
-- Mã nguồn kế tiếp: **v1.7.8**, versionCode **20**; chưa build hoặc phát hành.
+- Mã nguồn kế tiếp: **v1.7.10**, versionCode **22**; chưa build hoặc phát hành.
 
 ## Android TV
 - Duyệt danh mục phim/TV, tìm kiếm, lịch sử xem và tiếp tục phát.
@@ -13,6 +13,7 @@
 - TV/IPTV: nút Play/Pause và Danh sách kênh được gom thành một cụm canh giữa; nhấn UP khi player ẩn mở thẳng danh sách kênh.
 - Danh sách kênh hiển thị logo và tên bên dưới, bố cục ba kênh mỗi hàng; panel kính xanh bán trong suốt, viền sáng nhẹ để giảm che khuất video; tự cuộn/focus theo kênh đang phát.
 - VOD: nhấn UP khi player ẩn mở thẳng danh sách tập nếu nội dung có nhiều tập.
+- Player tự ẩn thanh điều khiển sau 5 giây; Back khi thanh đang hiện chỉ ẩn thanh. Khi thanh đã ẩn, vẫn cần nhấn Back hai lần trong 2 giây để thoát nội dung.
 - Watchdog theo dõi luồng M3U, tự thử phục hồi và ghi nhật ký lỗi.
 - Đã loại bỏ sao lưu/phục hồi dữ liệu, quản lý APK dự phòng và Recovery Importer.
 - Cập nhật OTA tải APK vào bộ nhớ cache riêng, xác minh package/version/chữ ký trước khi cài; không yêu cầu chọn thư mục.
