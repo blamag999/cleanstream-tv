@@ -43,7 +43,7 @@ public final class PlayerActivity extends Activity {
     private static final long MIN_RESUME_MS = 5_000L;
     private static final long SAVE_INTERVAL_MS = 10_000L;
     private static final long LIVE_STALL_TIMEOUT_MS = 5_000L;
-    private static final long LIVE_BUFFER_TIMEOUT_MS = 5_000L;
+    private static final long LIVE_BUFFER_TIMEOUT_MS = 30_000L;
     private static final int MAX_LIVE_RECOVERIES = 3;
     private static final long[] LIVE_RETRY_DELAYS_MS = {3_000L, 6_000L, 10_000L};
     private final Handler handler = new Handler(Looper.getMainLooper());
