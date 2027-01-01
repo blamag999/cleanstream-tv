@@ -474,6 +474,13 @@ public final class PlayerActivity extends Activity {
             return;
         }
         currentLink = link;
+        if (isLiveSource()) {
+            liveRecoveryCount = 0;
+            liveRecoveryInProgress = false;
+            liveBufferingSince = 0L;
+            liveNotPlayingSince = 0L;
+            liveRecoveryStartedAt = 0L;
+        }
         savedPosition = position;
         completed = false;
         playbackReady = false;
@@ -518,6 +525,9 @@ public final class PlayerActivity extends Activity {
                                 ? "P003" : name != null && name.contains("HTTP") ? "P004" : "P007";
                         attemptLiveRecovery(code, name == null ? "Media3 playback error" : name);
                     } else {
+                        PlaybackErrorLog.add(PlayerActivity.this, "P007",
+                                item == null ? "Nội dung không rõ" : item.title,
+                                error.getErrorCodeName(), 0, "Lỗi phát VOD");
                         showPlaybackError();
                     }
                 }
