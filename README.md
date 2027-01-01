@@ -2,7 +2,7 @@
 
 Quầy Phim là dự án gồm ứng dụng Android TV và Stremio addon, dùng cấu hình nguồn nội dung tập trung trong `sources.json`.
 
-> **Trạng thái hiện tại:** nhánh sửa lỗi `fix/sidebar-settings-home-version`, Android TV **v1.7.7** (versionCode `18`). Nhánh này lấy giao diện v1.6.0 làm baseline phục hồi, giữ cập nhật điều khiển D-pad của player và bổ sung danh sách kênh IPTV trong Player, tự khôi phục luồng M3U khi phát đứng và nhật ký lỗi gắn với phiên bản ứng dụng. Chưa build hoặc kiểm thử APK; cần xác minh trên Android TV trước khi phát hành.
+> **Trạng thái hiện tại:** nhánh sửa lỗi `fix/sidebar-settings-home-version`, Android TV **v1.7.4** (versionCode `15`). Nhánh này lấy giao diện v1.6.0 làm baseline phục hồi, giữ cập nhật điều khiển D-pad của player và bổ sung danh sách kênh IPTV trong Player, tự khôi phục luồng M3U khi phát đứng, danh sách kênh IPTV trong Player, nhật ký lỗi gắn với phiên bản và sao lưu/rollback. Chưa build hoặc kiểm thử APK; cần xác minh trên Android TV trước khi phát hành.
 
 ## Thành phần dự án
 
@@ -19,10 +19,10 @@ Quầy Phim là dự án gồm ứng dụng Android TV và Stremio addon, dùng 
 
 Nguồn bên ngoài có thể thay đổi API, đường dẫn hoặc chính sách truy cập. Việc có cấu hình trong repository không bảo đảm nguồn luôn trực tuyến hoặc mọi nội dung đều phát được. Chỉ cấu hình và sử dụng nguồn mà bạn có quyền truy cập.
 
-## Android TV — v1.7.7
+## Android TV — v1.7.4
 
 - Baseline giao diện phục hồi từ tag `v1.6.0`; các thay đổi giao diện được giới hạn theo tài liệu `TV_UI_V16_RESTORE.md`.
-- Phiên bản ứng dụng (ví dụ `v1.7.5`) hiển thị ngay trên thanh tiêu đề màn hình chính; trong Cài đặt vẫn có mục **Phiên bản đang dùng** để xem thêm `versionCode`.
+- Phiên bản ứng dụng (ví dụ `v1.7.4`) hiển thị ngay trên thanh tiêu đề màn hình chính; trong Cài đặt vẫn có mục **Phiên bản đang dùng** để xem thêm `versionCode`.
 - UP/DOWN điều hướng trong thanh bên; từ mục đầu tiên có thể nhấn UP để vào **Cài đặt**, và từ Cài đặt nhấn DOWN để quay lại danh mục đầu tiên. LEFT/RIGHT vẫn chuyển vùng focus.
 - Với luồng M3U/TV: watchdog kiểm tra tiến trình phát, tự thử khôi phục tối đa 3 lần khi phát đứng hoặc buffering kéo dài; nếu thất bại hiển thị lỗi để người dùng chọn thao tác tiếp.
 - Nhật ký lỗi phát video lưu cục bộ tối đa 200 mục, xem/xóa trong Cài đặt. Mỗi mục ghi versionName/versionCode của bản app tại thời điểm lỗi; không lưu URL luồng hoặc thông tin xác thực.
@@ -80,10 +80,14 @@ Lệnh deploy thực hiện triển khai lên tài khoản Cloudflare đang đư
 
 Quy trình phát hành hiện tại vẫn là thủ công, nhưng workflow và các điều kiện phiên bản chưa được đồng bộ với nhánh PR này. **Không chạy workflow phát hành** cho đến khi có yêu cầu phát hành riêng và cập nhật đồng bộ `versionName`, `versionCode`, tag và kiểm tra phiên bản. Không có release tự động khi push code.
 
-## Kế hoạch bản kế tiếp — sao lưu và rollback
+## Sao lưu, phục hồi và rollback
 
 - Phạm vi sao lưu: cài đặt, lịch sử/danh sách đang xem, tiến độ xem và mốc bỏ qua QC; không sao lưu nguồn phim/IPTV do tải online.
 - Trước khi gỡ ứng dụng để cài APK cũ, phải xuất và xác minh dữ liệu trong thư mục dùng chung; không gỡ nếu backup lỗi.
 - Giữ 2 APK dự phòng gần nhất, hỗ trợ ghim một bản ổn định; rollback cài lại APK gốc sau uninstall nên không cần nâng versionCode giả.
 - Xuất log lỗi riêng theo versionName/versionCode ra thư mục dùng chung trước khi uninstall để log vẫn tồn tại sau rollback.
-- Đây là phạm vi đã thống nhất, chưa được triển khai/kiểm thử đầy đủ. Không phát hành cho đến khi hoàn tất backup/restore, kiểm tra tương thích dữ liệu và kiểm thử trên Android TV.
+- Bản hiện tại cung cấp chọn thư mục qua Android Storage Access Framework; sao lưu JSON có manifest/schema và kiểm tra đọc lại; phục hồi cài đặt, danh sách đang xem, tiến độ, mốc bỏ qua QC và nhật ký lỗi; không xuất URL/danh sách nguồn online.
+- Trước mỗi OTA, ứng dụng lưu APK đang cài vào thư mục dùng chung; giữ 2 APK gần nhất và cho phép ghim một APK ổn định. APK dự phòng nằm ngoài vùng dữ liệu riêng và sống sót sau uninstall.
+- Rollback chuẩn bị gói sao lưu rồi hướng dẫn người dùng gỡ ứng dụng, cài APK cũ từ trình quản lý tệp, chọn lại thư mục và phục hồi. Android thu hồi quyền SAF khi uninstall nên phải cấp quyền thư mục lại.
+- Lưu ý tương thích: bản stable hiện tại v1.7.3 chưa có trình nhập backup. Bản v1.7.4 có thể tạo và phục hồi backup, nhưng rollback trực tiếp từ v1.7.4 về v1.7.3 sẽ không thể nhập backup bằng giao diện v1.7.3; cần một APK recovery tương thích nếu muốn bảo toàn dữ liệu ngay trong lần rollback đầu tiên.
+- Chưa build hoặc kiểm thử runtime; không phát hành cho đến khi kiểm tra backup/restore, quản lý APK, luồng rollback và IPTV trên Android TV.
