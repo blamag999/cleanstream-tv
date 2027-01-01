@@ -63,3 +63,36 @@ Không tuyên bố UI đã đạt nếu chưa build và chạy thử trên Andro
 - Nhật ký lưu tối đa 200 mục trong SharedPreferences; có thể xem và xóa trong Cài đặt. Không lưu URL luồng hoặc thông tin xác thực.
 - Cần kiểm tra trên thiết bị thật: stream hoạt động bình thường trên 30 phút, ngắt mạng tạm thời, máy chủ không phản hồi, buffering kéo dài, phục hồi thành công/thất bại và vòng đời pause/resume.
 - Phiên bản mã nguồn: versionName 1.7.5, versionCode 16. Chưa xác minh build hoặc hành vi runtime.
+
+
+## v1.7.7 — Tăng độ an toàn phục hồi IPTV và chuẩn bị sao lưu/rollback
+
+### Khôi phục IPTV
+- Giữ cơ chế watchdog cho M3U: kiểm tra mỗi 2 giây, phát hiện vị trí phát không tiến triển trong 20 giây hoặc buffering kéo dài 30 giây.
+- Khi phát hiện đứng luồng hoặc Media3 báo lỗi, tải lại URL của kênh hiện tại ngay trong Player; không yêu cầu thoát Player và mở lại kênh.
+- Mỗi lần đổi kênh hoặc chủ động khởi chạy lại luồng sẽ tăng generation token. Retry đã lên lịch của kênh trước bị vô hiệu hóa, không được phép khởi động nhầm kênh mới.
+- Retry chờ phải tôn trọng thao tác tạm dừng của người dùng; không tự phát lại khi người dùng đã pause.
+- Giới hạn tối đa 3 lượt phục hồi liên tiếp, thời gian chờ 3 / 6 / 10 giây. Sau khi hết lượt, ghi P006 và hiển thị lựa chọn xử lý thủ công; không lặp vô hạn.
+- Tiếp tục phân biệt P001 đứng hình, P002 buffering kéo dài, P003 lỗi mạng, P004 lỗi HTTP/nguồn từ chối, P006 hết lượt khôi phục và P007 lỗi Media3/giải mã.
+
+### Nhật ký lỗi theo phiên bản
+- Mỗi bản ghi mới lưu versionName và versionCode của ứng dụng tại thời điểm lỗi phát sinh.
+- Khi xem log, hiển thị phiên bản ngay cạnh thời gian và mã lỗi. Các log cũ chưa có metadata phiên bản được hiển thị là chưa xác định, không tự suy đoán.
+
+### Sao lưu và rollback — phạm vi đã thống nhất, cần triển khai/kiểm thử
+- Chỉ sao lưu cài đặt ứng dụng và lịch sử/danh sách đang xem, bao gồm tiến độ xem và mốc bỏ qua quảng cáo (QC).
+- Không sao lưu danh sách nguồn phim/IPTV vì được cập nhật online.
+- Trước khi uninstall để rollback, phải xuất dữ liệu ra thư mục dùng chung do người dùng chọn và xác minh file sao lưu; nếu sao lưu thất bại thì không được tiếp tục gỡ ứng dụng.
+- Kho APK dự phòng giữ 2 bản gần nhất và cho phép ghim một APK ổn định; APK dự phòng phải nằm ngoài vùng dữ liệu riêng của ứng dụng để không bị xóa khi uninstall.
+- Rollback cài APK cũ sau khi gỡ bản hiện tại, do đó không cần giả lập versionCode cao hơn cho APK cũ. Người dùng phải xác nhận uninstall/cài đặt và phục hồi dữ liệu.
+- Log lỗi được xuất/lưu riêng theo phiên bản, không bị ghi đè khi cập nhật hoặc rollback.
+- Phải kiểm tra tương thích schema khi phục hồi dữ liệu giữa các phiên bản; không giả định bản cũ luôn đọc được dữ liệu mới.
+
+### Kiểm thử bắt buộc
+- Để IPTV chạy liên tục qua mốc 24 phút 07 giây và lâu hơn trên nhiều kênh; xác nhận không bị đứng luồng hoặc tự phục hồi đúng kênh.
+- Mô phỏng mất mạng, buffering kéo dài, HTTP error, Media3 playback error; kiểm tra số lần retry và P006 sau khi hết lượt.
+- Đổi kênh trong thời gian đang chờ retry; xác nhận retry cũ không làm phát lại kênh trước hoặc can thiệp kênh mới.
+- Pause trong thời gian đang chờ retry; xác nhận app không tự phát lại.
+- Kiểm tra log mới hiển thị đúng versionName/versionCode; log cũ vẫn đọc được.
+- Kiểm thử đầy đủ export/import settings, watch history/progress, mốc bỏ qua QC, kho APK và rollback trước khi phát hành.
+- Chưa build hoặc kiểm thử runtime; không tuyên bố các thay đổi đã được xác minh.
