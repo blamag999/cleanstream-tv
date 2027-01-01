@@ -875,7 +875,8 @@ public final class MainActivity extends Activity {
                 getString(R.string.btn_refresh),
                 getString(R.string.sources_url_title),
                 getString(R.string.check_app_update),
-                getString(R.string.app_version_info)
+                getString(R.string.app_version_info),
+                getString(R.string.playback_error_log)
         }, -1, choice -> {
             switch (choice) {
                 case 0: showMovieSourceVisibility(); break;
@@ -883,8 +884,35 @@ public final class MainActivity extends Activity {
                 case 2: showSourcesUrlDialog(); break;
                 case 3: AppUpdate.check(this); break;
                 case 4: showInstalledVersion(); break;
+                case 5: showPlaybackLogs(); break;
             }
         });
+    }
+
+    private void showPlaybackLogs() {
+        List<String> entries = PlaybackErrorLog.formattedEntries(this);
+        if (entries.isEmpty()) {
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.playback_error_log)
+                    .setMessage(R.string.playback_error_log_empty)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+            return;
+        }
+        CharSequence[] labels = entries.toArray(new CharSequence[0]);
+        new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.playback_error_log_count, entries.size()))
+                .setItems(labels, (dialog, which) -> new AlertDialog.Builder(this)
+                        .setTitle(R.string.playback_error_log_detail)
+                        .setMessage(entries.get(which))
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show())
+                .setNeutralButton(R.string.playback_error_log_clear, (dialog, which) -> {
+                    PlaybackErrorLog.clear(this);
+                    Toast.makeText(this, R.string.playback_error_log_cleared, Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 
     private void showInstalledVersion() {
