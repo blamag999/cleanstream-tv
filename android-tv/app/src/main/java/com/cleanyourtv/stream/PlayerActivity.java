@@ -133,7 +133,9 @@ public final class PlayerActivity extends Activity {
             } else {
                 liveBufferingSince = 0L;
                 if (state == Player.STATE_READY && player.isPlaying()) {
-                    liveRecoveryBufferGraceUntil = 0L;
+                    if (liveRecoveryBufferGraceUntil > 0L && now >= liveRecoveryBufferGraceUntil) {
+                        liveRecoveryBufferGraceUntil = 0L;
+                    }
                     liveNotPlayingSince = 0L;
                     if (liveStableSince == 0L) liveStableSince = now;
                     long position = player.getCurrentPosition();
@@ -903,7 +905,6 @@ public final class PlayerActivity extends Activity {
                         playbackReady = true;
                         if (isLiveSource()) {
                             liveHasReachedReady = true;
-                            liveRecoveryBufferGraceUntil = 0L;
                             liveStableSince = 0L;
                         }
                         if (isLiveSource() && player != null && player.getPlayWhenReady()) {
