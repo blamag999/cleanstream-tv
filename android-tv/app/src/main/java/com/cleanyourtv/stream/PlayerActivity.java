@@ -203,15 +203,54 @@ public final class PlayerActivity extends Activity {
         });
         playerView.setShowPreviousButton(false);
         playerView.setShowNextButton(false);
+        addQuickSelectionControls();
     }
 
-    private void revealControls() {
+    private void addQuickSelectionControls() {
+        if (!(bottomControls instanceof FrameLayout)) return;
+        if (episodic || episodes.size() > 1) {
+            addSelectionButton(R.string.choose_episode, Gravity.START, () -> showEpisodes(false));
+        }
+        if (episodeIndex >= 0 && episodeIndex < episodes.size()
+                && episodes.get(episodeIndex).size() > 1) {
+            addSelectionButton(R.string.choose_stream, Gravity.END, this::showServers);
+        }
+    }
+
+    private void addSelectionButton(int labelId, int gravity, Runnable action) {
+        TextView button = new TextView(this);
+        button.setText(labelId);
+        button.setTextAppearance(R.style.PillButton);
+        button.setGravity(Gravity.CENTER);
+        button.setFocusable(true);
+        button.setClickable(true);
+        button.setPadding(Math.round(14 * getResources().getDisplayMetrics().density), 0,
+                Math.round(14 * getResources().getDisplayMetrics().density), 0);
+        button.setOnClickListener(v -> {
+            if (playerDialog == null) action.run();
+        });
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, gravity | Gravity.CENTER_VERTICAL);
+        bottomControls.addView(button, params);
+    }
+
+    private void revealControls(boolean focusLast) {
         playerView.showController();
-        if (playPauseControl != null) playPauseControl.requestFocus();
+        View target = null;
+        if (focusLast && bottomControls != null && bottomControls.getChildCount() > 0) {
+            target = bottomControls.getChildAt(bottomControls.getChildCount() - 1);
+        } else if (playPauseControl != null) {
+            target = playPauseControl;
+        }
+        if (target != null) target.requestFocus();
+    }
+
+    private boolean controlsVisible() {
+        return playerView != null && playerView.isControllerFullyVisible();
     }
 
     private boolean bottomControlsHaveFocus() {
-        return playerView.isControllerFullyVisible() && bottomControls != null && bottomControls.hasFocus();
+        return controlsVisible() && bottomControls != null && bottomControls.hasFocus();
     }
 
     @Override
@@ -452,11 +491,16 @@ public final class PlayerActivity extends Activity {
         int code = event.getKeyCode();
         if (event.getAction() == KeyEvent.ACTION_DOWN && code != KeyEvent.KEYCODE_BACK) backDeadline = 0;
         boolean select = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER;
-        if (player != null && code == KeyEvent.KEYCODE_DPAD_UP && !bottomControlsHaveFocus()) {
-            if (event.getAction() == KeyEvent.ACTION_DOWN) revealControls();
-            return true;
+        if (player != null && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)) {
+            if (!controlsVisible()) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                    revealControls(code == KeyEvent.KEYCODE_DPAD_DOWN);
+                }
+                return true;
+            }
+            return super.dispatchKeyEvent(event);
         }
-        if (player != null && bottomControlsHaveFocus()
+        if (player != null && controlsVisible()
                 && (select || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT)) {
             return super.dispatchKeyEvent(event);
         }
@@ -476,13 +520,6 @@ public final class PlayerActivity extends Activity {
         if (event.getAction() == KeyEvent.ACTION_DOWN && player != null) {
             if (code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_SETTINGS) {
                 if (event.getRepeatCount() == 0) showPlaybackSettings();
-                return true;
-            }
-            if (code == KeyEvent.KEYCODE_DPAD_DOWN && (episodic || episodes.size() > 1)) {
-                if (event.getRepeatCount() == 0 && playerDialog == null) {
-                    clearNextEpisode();
-                    showEpisodes(false);
-                }
                 return true;
             }
             if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_MEDIA_REWIND) {
