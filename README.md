@@ -11,7 +11,7 @@
 - Player Media3/ExoPlayer hỗ trợ phim, tập phim, nhiều luồng và điều khiển D-pad.
 - VOD: timeline và nhóm điều khiển phát bên trái; icon Chọn tập, Chọn nguồn phát và Cài đặt bên phải.
 - TV/IPTV: chỉ hiển thị Play/Pause và danh sách kênh; nhấn UP khi player ẩn mở thẳng danh sách kênh.
-- Danh sách kênh hiển thị logo và tên bên dưới, bố cục ba kênh mỗi hàng; tự cuộn/focus theo kênh đang phát.
+- Danh sách kênh hiển thị logo và tên bên dưới, bố cục ba kênh mỗi hàng; panel kính xanh bán trong suốt, viền sáng nhẹ để giảm che khuất video; tự cuộn/focus theo kênh đang phát.
 - VOD: nhấn UP khi player ẩn mở thẳng danh sách tập nếu nội dung có nhiều tập.
 - Watchdog theo dõi luồng M3U, tự thử phục hồi và ghi nhật ký lỗi.
 - Đã loại bỏ sao lưu/phục hồi dữ liệu, quản lý APK dự phòng và Recovery Importer.
