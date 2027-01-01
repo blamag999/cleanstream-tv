@@ -1,28 +1,27 @@
-# HANDOFF — v1.7.3 Recovery
+# HANDOFF — v1.7.3.1 Recovery Importer
 
 - Repository: `blamag999/cleanstream-tv`.
-- Branch: `recovery/v1.7.3-importer`, created from tag `v1.7.3`.
-- Original stable release/tag is unchanged: v1.7.3 / versionCode 14.
-- Original APK asset: `QuayPhim-TV-v1.7.3.apk`; SHA-256 `9ea71032dbfa01db2520bedec91165afc606d9ea83fe856ca6aadb5cf04ac8f9`.
-- This branch keeps package/versionName/versionCode unchanged for rollback compatibility.
+- Branch: `recovery/v1.7.3-importer`, based on original stable tag v1.7.3.
+- Stable v1.7.3 / versionCode 14 and its release APK remain unchanged.
+- Target: v1.7.3.1 / versionCode 15; same applicationId for OTA upgrade.
 
-## Implemented in source
-- Added RecoveryActivity with a TV-friendly file picker and confirmation.
+## Implemented
+- TV-friendly RecoveryActivity file picker and confirmation.
 - Validates backup packageName, schema, settings, watchHistory and playbackLogs.
 - Restores cleanstream_prefs, watch_history and playback_diagnostics.
-- Added a Recovery item to v1.7.3 Settings.
-- Registered RecoveryActivity as non-exported.
-- README rewritten and kept under 100 lines.
+- Recovery entry added to Settings; activity is non-exported.
+- Version bumped to 1.7.3.1 / code 15.
+- README updated; remains below 100 lines.
 
 ## Not verified
-- No local Gradle build or Android TV/device test has been run.
-- APK has not been built or signed.
-- Recovery APK must use the exact signing identity used for official releases; a debug-signed APK is not an acceptable substitute for future OTA compatibility.
-- Test import using a real backup from v1.7.4, including string sets, numeric preferences, empty history and playback logs.
+- No local Gradle build, APK build/signing or Android TV device test has been run.
+- No real backup import test has been performed.
+- Use only the exact signing identity used for official releases; debug signing is not acceptable for OTA.
+- Original v1.7.3 APK SHA-256: `9ea71032dbfa01db2520bedec91165afc606d9ea83fe856ca6aadb5cf04ac8f9`.
 
 ## Next
-1. Obtain the official release signing configuration in a secure local build environment.
-2. Run local compile/build only; do not use Actions for verification.
-3. Verify recovery install and backup import on a test device.
-4. Export the recovery APK separately; never overwrite the original v1.7.3 release asset.
-5. Keep this branch separate from the v1.7.4 PR branch.
+1. Build locally with official signing configuration in a secure environment.
+2. Test OTA installation from v1.7.3 and import a real backup from the newer app.
+3. Check restored string sets, numeric preferences, empty history and playback logs.
+4. Review PR before merge; do not overwrite the original v1.7.3 release asset.
+5. Do not use GitHub Actions for verification or merge/release without approval.
