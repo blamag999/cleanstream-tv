@@ -41,6 +41,6 @@ Không tuyên bố UI đã đạt nếu chưa build và chạy thử trên Andro
 ## Build workflow correction — 2027-01-01
 - GitHub Actions run #11 failed at `PlayerActivity.java:157`: a call to `revealControls()` did not match the method signature `revealControls(boolean)`. Fixed by calling `revealControls(false)`.
 - Workflow phát hành vẫn là **thủ công** (`workflow_dispatch`) và chỉ chạy trên `main`; không tự phát hành khi push.
-- Phiên bản giữ nguyên `versionName 1.7.2`, `versionCode 12`; không tăng version chỉ vì đồng bộ nhánh.
+- Giữ `versionName 1.7.2` để không đổi nhãn phiên bản; tăng `versionCode` từ 12 lên 13 để Android chấp nhận cài OTA.
 - Lỗi biên dịch ở lần chạy #11 là lời gọi `revealControls()` thiếu tham số. Mã hiện tại dùng `revealControls(false)`.
 - Các lần chạy #12 và #13 dừng ở bước kiểm tra đầu vào/nhánh, không phải kết quả build Java. Cần chạy workflow xác minh build riêng để xác nhận bản mã hiện tại.
