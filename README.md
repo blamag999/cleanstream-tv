@@ -2,7 +2,7 @@
 
 Quầy Phim là dự án gồm ứng dụng Android TV và Stremio addon, dùng cấu hình nguồn nội dung tập trung trong `sources.json`.
 
-> **Trạng thái hiện tại:** nhánh sửa lỗi `fix/version-display-sidebar-dpad`, Android TV **v1.7.3** (versionCode `14`). Nhánh này lấy giao diện v1.6.0 làm baseline phục hồi và giữ các cập nhật điều khiển D-pad của player. Bao gồm hiển thị phiên bản đang cài, sửa điều hướng D-pad thanh bên và sửa chọn asset APK cho cập nhật trong app. Chưa chạy build/release; cần kiểm tra APK thực tế sau khi phát hành.
+> **Trạng thái hiện tại:** nhánh sửa lỗi `fix/sidebar-settings-home-version`, Android TV **v1.7.3** (versionCode `15`). Nhánh này lấy giao diện v1.6.0 làm baseline phục hồi và giữ các cập nhật điều khiển D-pad của player. Bao gồm hiển thị phiên bản đang cài, sửa điều hướng D-pad thanh bên và sửa chọn asset APK cho cập nhật trong app. Chưa chạy build/release; cần kiểm tra APK thực tế sau khi phát hành.
 
 ## Thành phần dự án
 
@@ -22,8 +22,8 @@ Nguồn bên ngoài có thể thay đổi API, đường dẫn hoặc chính sá
 ## Android TV — v1.7.3
 
 - Baseline giao diện phục hồi từ tag `v1.6.0`; các thay đổi giao diện được giới hạn theo tài liệu `TV_UI_V16_RESTORE.md`.
-- Cài đặt có mục **Phiên bản đang dùng** để xem `versionName` và `versionCode` của APK hiện tại. OTA chọn APK theo asset versioned của release và vẫn hỗ trợ tên APK cũ.
-- UP/DOWN trong thanh bên chỉ di chuyển giữa các mục; ở hai đầu danh sách không nhảy sang vùng nội dung. LEFT/RIGHT mới chuyển vùng focus.
+- Phiên bản ứng dụng (ví dụ `v1.7.4`) hiển thị ngay trên thanh tiêu đề màn hình chính; trong Cài đặt vẫn có mục **Phiên bản đang dùng** để xem thêm `versionCode`.
+- UP/DOWN điều hướng trong thanh bên; từ mục đầu tiên có thể nhấn UP để vào **Cài đặt**, và từ Cài đặt nhấn DOWN để quay lại danh mục đầu tiên. LEFT/RIGHT vẫn chuyển vùng focus.
 - Khi thanh điều khiển player đang ẩn: LEFT/RIGHT tua lùi/tiến 10 giây; OK/ENTER phát hoặc tạm dừng; UP/DOWN hiện thanh điều khiển và chuyển focus.
 - Khi thanh điều khiển đang hiện, D-pad được chuyển cho cơ chế focus của Media3.
 - Có nút **Chọn tập** khi nội dung có nhiều tập và **Chọn nguồn** khi tập đang chọn có nhiều luồng.
