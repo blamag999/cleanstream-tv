@@ -2,7 +2,7 @@
 
 Quầy Phim là dự án gồm ứng dụng Android TV và Stremio addon, dùng cấu hình nguồn nội dung tập trung trong `sources.json`.
 
-> **Trạng thái hiện tại:** nhánh sửa lỗi `fix/sidebar-settings-home-version`, Android TV **v1.7.5** (versionCode `16`). Nhánh này lấy giao diện v1.6.0 làm baseline phục hồi, giữ cập nhật điều khiển D-pad của player và bổ sung tự khôi phục luồng M3U khi phát đứng cùng nhật ký lỗi cục bộ. Chưa build hoặc kiểm thử APK; cần xác minh trên Android TV trước khi phát hành.
+> **Trạng thái hiện tại:** nhánh sửa lỗi `fix/sidebar-settings-home-version`, Android TV **v1.7.7** (versionCode `18`). Nhánh này lấy giao diện v1.6.0 làm baseline phục hồi, giữ cập nhật điều khiển D-pad của player và bổ sung danh sách kênh IPTV trong Player, tự khôi phục luồng M3U khi phát đứng và nhật ký lỗi gắn với phiên bản ứng dụng. Chưa build hoặc kiểm thử APK; cần xác minh trên Android TV trước khi phát hành.
 
 ## Thành phần dự án
 
@@ -19,13 +19,13 @@ Quầy Phim là dự án gồm ứng dụng Android TV và Stremio addon, dùng 
 
 Nguồn bên ngoài có thể thay đổi API, đường dẫn hoặc chính sách truy cập. Việc có cấu hình trong repository không bảo đảm nguồn luôn trực tuyến hoặc mọi nội dung đều phát được. Chỉ cấu hình và sử dụng nguồn mà bạn có quyền truy cập.
 
-## Android TV — v1.7.5
+## Android TV — v1.7.7
 
 - Baseline giao diện phục hồi từ tag `v1.6.0`; các thay đổi giao diện được giới hạn theo tài liệu `TV_UI_V16_RESTORE.md`.
 - Phiên bản ứng dụng (ví dụ `v1.7.5`) hiển thị ngay trên thanh tiêu đề màn hình chính; trong Cài đặt vẫn có mục **Phiên bản đang dùng** để xem thêm `versionCode`.
 - UP/DOWN điều hướng trong thanh bên; từ mục đầu tiên có thể nhấn UP để vào **Cài đặt**, và từ Cài đặt nhấn DOWN để quay lại danh mục đầu tiên. LEFT/RIGHT vẫn chuyển vùng focus.
 - Với luồng M3U/TV: watchdog kiểm tra tiến trình phát, tự thử khôi phục tối đa 3 lần khi phát đứng hoặc buffering kéo dài; nếu thất bại hiển thị lỗi để người dùng chọn thao tác tiếp.
-- Nhật ký lỗi phát video lưu cục bộ tối đa 200 mục, xem/xóa trong Cài đặt. Nhật ký chỉ lưu mã lỗi, tên kênh, thời điểm và thông tin chẩn đoán; không lưu URL luồng hoặc thông tin xác thực.
+- Nhật ký lỗi phát video lưu cục bộ tối đa 200 mục, xem/xóa trong Cài đặt. Mỗi mục ghi versionName/versionCode của bản app tại thời điểm lỗi; không lưu URL luồng hoặc thông tin xác thực.
 - Khi thanh điều khiển player đang ẩn: LEFT/RIGHT tua lùi/tiến 10 giây; OK/ENTER phát hoặc tạm dừng; UP/DOWN hiện thanh điều khiển và chuyển focus.
 - Khi thanh điều khiển đang hiện, D-pad được chuyển cho cơ chế focus của Media3.
 - Có nút **Chọn tập** khi nội dung có nhiều tập và **Chọn nguồn** khi tập đang chọn có nhiều luồng.
@@ -95,3 +95,11 @@ QuayPhim-TV-v1.7.4.apk
 Workflow cũng lưu một artifact Actions tên `QuayPhim-TV-v1.7.4` trong 30 ngày. Nếu tag phiên bản đã tồn tại, workflow sẽ dừng để tránh ghi đè release cũ. Việc tăng `versionName`, `versionCode` và cập nhật điều kiện kiểm tra phiên bản trong workflow phải được thực hiện đồng bộ trước lần phát hành tiếp theo.
 
 Nhánh PR này đã nâng mã nguồn lên v1.7.5 / versionCode 16, nhưng workflow hiện vẫn khóa ở v1.7.4 / versionCode 15. Vì vậy **không chạy workflow phát hành cho đến khi có yêu cầu phát hành riêng và cập nhật đồng bộ các điều kiện phiên bản**. Không có release mới chỉ vì cập nhật README hoặc push code.
+
+
+## Kế hoạch bản kế tiếp — sao lưu và rollback
+
+- Phạm vi sao lưu: cài đặt, lịch sử/danh sách đang xem, tiến độ xem và mốc bỏ qua QC; không sao lưu nguồn phim/IPTV do tải online.
+- Trước khi gỡ ứng dụng để cài APK cũ, phải xuất và xác minh dữ liệu trong thư mục dùng chung; không gỡ nếu backup lỗi.
+- Giữ 2 APK dự phòng gần nhất, hỗ trợ ghim một bản ổn định; rollback cài lại APK gốc sau uninstall nên không cần nâng versionCode giả.
+- Đây là phạm vi đã thống nhất, chưa được triển khai/kiểm thử đầy đủ. Không phát hành cho đến khi hoàn tất backup/restore, kiểm tra tương thích dữ liệu và kiểm thử trên Android TV.
