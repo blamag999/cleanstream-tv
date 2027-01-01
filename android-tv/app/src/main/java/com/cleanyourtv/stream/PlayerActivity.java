@@ -490,7 +490,18 @@ public final class PlayerActivity extends Activity {
         liveChannelPanel = new FrameLayout(this);
         liveChannelPanel.setVisibility(View.GONE);
         liveChannelPanel.setFocusable(true);
-        liveChannelPanel.setBackgroundColor(0xE6121B2A);
+        // Frosted-glass treatment: translucent cool-blue surface with a subtle glass edge.
+        // Keep the video visible beneath the drawer instead of using an opaque panel.
+        android.graphics.drawable.GradientDrawable glass = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] {0xA6294058, 0x8C17283B, 0xA6294058});
+        glass.setCornerRadius(dp(18));
+        glass.setStroke(dp(1), 0x66D7ECFF);
+        liveChannelPanel.setBackground(glass);
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            liveChannelPanel.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
+                    dp(10), dp(10), android.graphics.Shader.TileMode.CLAMP));
+        }
         int width = Math.round(360 * getResources().getDisplayMetrics().density);
         FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
                 width, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START | Gravity.CENTER_VERTICAL);
