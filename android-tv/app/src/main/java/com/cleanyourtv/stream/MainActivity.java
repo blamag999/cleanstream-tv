@@ -1093,6 +1093,9 @@ public final class MainActivity extends Activity {
                     for (SourceConfig.MediaItem item : result) {
                         if (loadedIds.add(item.id)) loadedItems.add(item);
                     }
+                    if ("m3u".equals(source.type)) {
+                        LiveChannelStore.put(source.id, new ArrayList<>(loadedItems));
+                    }
                     if (previousCount == loadedItems.size()) hasMore = false;
                     nextPage++;
                     loading = false;
