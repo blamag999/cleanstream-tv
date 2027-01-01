@@ -73,7 +73,7 @@ Không tuyên bố UI đã đạt nếu chưa build và chạy thử trên Andro
 - Danh sách kênh M3U được cache theo sourceId; không truyền toàn bộ playlist qua Intent. Có fallback tải lại playlist nếu cache mất sau khi tiến trình bị tạo lại.
 - Nút **Danh sách kênh** trên thanh điều khiển; UP khi controls ẩn mở drawer. Video tiếp tục phát phía sau; UP/DOWN duyệt, OK xác nhận đổi kênh, BACK/LEFT đóng drawer.
 - Watchdog kiểm tra mỗi 2 giây; phát hiện vị trí phát không tiến triển trong 20 giây hoặc buffering liên tục 30 giây.
-- Tự tải lại URL kênh hiện tại trong Player, tối đa 3 lượt, delay 3/6/10 giây. Khi đổi kênh, retry cũ bị vô hiệu hóa; khi người dùng pause, retry không tự phát lại.
+- Trước mỗi lượt retry, tải lại playlist M3U để lấy URL mới của đúng kênh (ưu tiên khớp tên kênh, sau đó ID); nếu refresh playlist lỗi hoặc không tìm thấy kênh thì fallback URL cũ. Tự phát lại trong Player, tối đa 3 lượt, delay 3/6/10 giây. Khi đổi kênh hoặc pause, retry/refresh đang chờ bị vô hiệu hóa; không tự phát lại sau khi người dùng resume.
 - Cần kiểm thử đặc biệt qua mốc 24 phút 07 giây trên các kênh đã từng đứng hình. Chưa xác nhận lỗi đã được khắc phục khi chưa chạy trên thiết bị thật.
 
 ### Nhật ký lỗi theo phiên bản
