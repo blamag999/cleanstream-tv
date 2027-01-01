@@ -520,7 +520,7 @@ public final class PlayerActivity extends Activity {
                 }
                 @Override public void onPlayerError(PlaybackException error) {
                     if (isLiveSource()) {
-                        String name = error.getErrorCodeName();
+                        String name = PlaybackException.getErrorCodeName(error.errorCode);
                         String code = name != null && (name.contains("NETWORK") || name.contains("TIMEOUT"))
                                 ? "P003" : name != null && name.contains("HTTP") ? "P004" : "P007";
                         attemptLiveRecovery(code, name == null ? "Media3 playback error" : name);
