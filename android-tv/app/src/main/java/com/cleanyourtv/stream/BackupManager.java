@@ -206,7 +206,7 @@ final class BackupManager {
     }
 
     static boolean supportsRestore(String apkName) {
-        return apkVersionCode(apkName) >= 15L;
+        return (apkName != null && apkName.contains("-recovery-")) || apkVersionCode(apkName) >= 15L;
     }
 
 
