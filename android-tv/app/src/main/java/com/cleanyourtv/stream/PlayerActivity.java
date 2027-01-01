@@ -208,6 +208,10 @@ public final class PlayerActivity extends Activity {
 
     private void addQuickSelectionControls() {
         if (!(bottomControls instanceof FrameLayout)) return;
+        for (int i = bottomControls.getChildCount() - 1; i >= 0; i--) {
+            View child = bottomControls.getChildAt(i);
+            if ("quick-selection".equals(child.getTag())) bottomControls.removeViewAt(i);
+        }
         if (episodic || episodes.size() > 1) {
             addSelectionButton(R.string.choose_episode, Gravity.START, () -> showEpisodes(false));
         }
@@ -220,6 +224,7 @@ public final class PlayerActivity extends Activity {
     private void addSelectionButton(int labelId, int gravity, Runnable action) {
         TextView button = new TextView(this);
         button.setText(labelId);
+        button.setTag("quick-selection");
         button.setTextAppearance(R.style.PillButton);
         button.setGravity(Gravity.CENTER);
         button.setFocusable(true);
@@ -281,6 +286,7 @@ public final class PlayerActivity extends Activity {
                             result.poster, result.summary, item.directStreamUrl);
                     episodic = result.episodic;
                     episodes.addAll(SourceConfig.groupEpisodes(result.links));
+                    addQuickSelectionControls();
                     if (started) openInitialSelection();
                 });
             } catch (Exception error) {
@@ -336,6 +342,7 @@ public final class PlayerActivity extends Activity {
         saveProgress();
         clearNextEpisode();
         episodeIndex = index;
+        addQuickSelectionControls();
         SourceConfig.StreamLink link = preferredLink(episodes.get(index));
         startLink(link, resumePosition(link), true);
     }
