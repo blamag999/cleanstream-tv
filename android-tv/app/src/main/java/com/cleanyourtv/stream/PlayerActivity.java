@@ -114,19 +114,18 @@ public final class PlayerActivity extends Activity {
             int state = player.getPlaybackState();
             if (state == Player.STATE_BUFFERING) {
                 if (liveBufferingSince == 0L) liveBufferingSince = now;
-                if (liveHasReachedReady && liveRecoveryBufferGraceUntil > 0L
-                        && now < liveRecoveryBufferGraceUntil) {
-                    // Give a deliberately reloaded IPTV stream up to 30 seconds to acquire.
+                if (liveHasReachedReady && liveRecoveryBufferGraceUntil > 0L) {
+                    if (now >= liveRecoveryBufferGraceUntil) {
+                        liveRecoveryBufferGraceUntil = 0L;
+                        attemptLiveRecovery("P002", "Luồng vẫn chưa ổn định sau 30 giây kể từ lần tải lại");
+                    }
+                    // Until the 30-second deadline, do not trigger another recovery.
                 } else {
                     long bufferingTimeout = liveHasReachedReady
                             ? LIVE_REBUFFER_TIMEOUT_MS : LIVE_INITIAL_BUFFER_TIMEOUT_MS;
-                    if (liveHasReachedReady && liveRecoveryBufferGraceUntil > 0L) {
-                        liveRecoveryBufferGraceUntil = 0L;
-                        bufferingTimeout = LIVE_RELOAD_BUFFER_TIMEOUT_MS;
-                    }
                     if (now - liveBufferingSince >= bufferingTimeout) {
                         attemptLiveRecovery("P002", liveHasReachedReady
-                                ? "Buffering kéo dài quá " + (bufferingTimeout / 1000L) + " giây"
+                                ? "Buffering sau khi phát ổn định kéo dài quá 5 giây"
                                 : "Lần tải kênh đầu tiên kéo dài quá 60 giây");
                     }
                 }
