@@ -14,6 +14,7 @@
 - Nút Nguồn phát dùng biểu tượng màn hình/kết nối riêng, dễ phân biệt với chọn tập.
 - TV/IPTV: Play/Pause và Danh sách kênh được gom thành một cụm canh giữa; nhấn UP khi player ẩn mở danh sách kênh.
 - Danh sách kênh hiển thị logo và tên bên dưới, ba kênh mỗi hàng; panel kính xanh bán trong suốt và tự focus kênh đang phát.
+- Sidebar và lưới nội dung nhớ focus độc lập: lần đầu chuyển sang lưới focus phim đầu tiên; các lần sau khôi phục đúng phim và đúng mục sidebar trước đó.
 - VOD: nhấn UP khi player ẩn mở danh sách tập nếu nội dung có nhiều tập.
 - Player tự ẩn thanh điều khiển sau 5 giây; Back khi thanh đang hiện chỉ ẩn thanh. Khi thanh đã ẩn, nhấn Back hai lần trong 2 giây để thoát.
 - Watchdog IPTV: lần tải đầu chờ tối đa 60 giây; sau khi phát thành công, buffering/đứng hình quá 5 giây mới khôi phục. Mỗi lần thử lại chờ 10 giây; ghi nhật ký lỗi.
