@@ -42,8 +42,8 @@ public final class PlayerActivity extends Activity {
     private static final String KEY_RESUME_PREFIX = "resume_";
     private static final long MIN_RESUME_MS = 5_000L;
     private static final long SAVE_INTERVAL_MS = 10_000L;
-    private static final long LIVE_STALL_TIMEOUT_MS = 20_000L;
-    private static final long LIVE_BUFFER_TIMEOUT_MS = 30_000L;
+    private static final long LIVE_STALL_TIMEOUT_MS = 5_000L;
+    private static final long LIVE_BUFFER_TIMEOUT_MS = 5_000L;
     private static final int MAX_LIVE_RECOVERIES = 3;
     private static final long[] LIVE_RETRY_DELAYS_MS = {3_000L, 6_000L, 10_000L};
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -98,7 +98,7 @@ public final class PlayerActivity extends Activity {
         @Override public void run() {
             if (!started || !isLiveSource() || player == null || isFinishing() || liveRecoveryExhausted) return;
             if (liveRecoveryInProgress || !player.getPlayWhenReady()) {
-                handler.postDelayed(this, 2_000L);
+                handler.postDelayed(this, 1_000L);
                 return;
             }
             long now = SystemClock.elapsedRealtime();
@@ -106,7 +106,7 @@ public final class PlayerActivity extends Activity {
             if (state == Player.STATE_BUFFERING) {
                 if (liveBufferingSince == 0L) liveBufferingSince = now;
                 if (now - liveBufferingSince >= LIVE_BUFFER_TIMEOUT_MS) {
-                    attemptLiveRecovery("P002", "Buffering kéo dài quá 30 giây");
+                    attemptLiveRecovery("P002", "Buffering kéo dài quá 5 giây");
                 }
             } else {
                 liveBufferingSince = 0L;
@@ -121,7 +121,7 @@ public final class PlayerActivity extends Activity {
                             liveRecoveryCount = 0;
                         }
                     } else if (lastLiveProgressAt > 0L && now - lastLiveProgressAt >= LIVE_STALL_TIMEOUT_MS) {
-                        attemptLiveRecovery("P001", "Vị trí phát không tiến triển trong 20 giây");
+                        attemptLiveRecovery("P001", "Vị trí phát không tiến triển trong 5 giây");
                     }
                 } else if (state == Player.STATE_READY && player.getPlayWhenReady()) {
                     if (liveNotPlayingSince == 0L) liveNotPlayingSince = now;
@@ -148,7 +148,7 @@ public final class PlayerActivity extends Activity {
         lastLivePositionMs = player == null ? -1L : player.getCurrentPosition();
         lastLiveProgressAt = SystemClock.elapsedRealtime();
         handler.removeCallbacks(liveWatchdog);
-        handler.postDelayed(liveWatchdog, 2_000L);
+        handler.postDelayed(liveWatchdog, 1_000L);
     }
 
     private void attemptLiveRecovery(String code, String detail) {
