@@ -41,11 +41,6 @@
         </activity>
 
         <activity
-            android:name=".RecoveryActivity"
-            android:exported="false"
-            android:screenOrientation="landscape" />
-
-        <activity
             android:name=".EmbedActivity"
             android:exported="false"
             android:screenOrientation="landscape" />

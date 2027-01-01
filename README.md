@@ -4,19 +4,18 @@
 
 ## Bản phát hành
 - Stable mới nhất: **v1.7.3**, versionCode **14**; tag và APK gốc không thay đổi.
-- Bản chức năng kế tiếp trong mã nguồn: **v1.7.6**, versionCode **18**; chưa build hoặc phát hành.
+- Mã nguồn kế tiếp: **v1.7.7**, versionCode **19**; chưa build hoặc phát hành.
 
 ## Android TV
 - Duyệt danh mục phim/TV, tìm kiếm, lịch sử xem và tiếp tục phát.
 - Player Media3/ExoPlayer hỗ trợ phim, tập phim, nhiều luồng và điều khiển D-pad.
-- VOD: thanh thời gian và nhóm điều khiển phát bên trái; icon Chọn tập, Chọn nguồn phát và Cài đặt bên phải, ngăn cách bằng đường dọc.
-- TV/IPTV: chỉ hiển thị Play/Pause và icon danh sách kênh; nhấn UP khi player ẩn mở thẳng danh sách kênh.
+- VOD: timeline và nhóm điều khiển phát bên trái; icon Chọn tập, Chọn nguồn phát và Cài đặt bên phải.
+- TV/IPTV: chỉ hiển thị Play/Pause và danh sách kênh; nhấn UP khi player ẩn mở thẳng danh sách kênh.
 - VOD: nhấn UP khi player ẩn mở thẳng danh sách tập nếu nội dung có nhiều tập.
-- Danh sách kênh dạng hai cột, nhãn chữ viết tắt tối đa bốn ký tự; không phụ thuộc logo kênh.
-- Watchdog theo dõi luồng M3U, tự thử phục hồi và ghi nhật ký lỗi có versionName/versionCode.
-- Sao lưu/phục hồi cài đặt, lịch sử xem, tiến độ và nhật ký qua thư mục SAF do người dùng chọn.
-- Lưu APK trước OTA, quản lý APK dự phòng, ghim bản ổn định và hướng dẫn rollback thủ công.
-- Recovery importer riêng vẫn được giữ để nhập backup trên APK v1.7.3/14.
+- Danh sách kênh dạng hai cột, nhãn chữ viết tắt tối đa bốn ký tự.
+- Watchdog theo dõi luồng M3U, tự thử phục hồi và ghi nhật ký lỗi.
+- Đã loại bỏ sao lưu/phục hồi dữ liệu, quản lý APK dự phòng và Recovery Importer.
+- Cập nhật OTA tải APK vào bộ nhớ cache riêng, xác minh package/version/chữ ký trước khi cài; không yêu cầu chọn thư mục.
 
 ## Phát triển và phát hành
 - Build và kiểm tra local trước khi xác nhận chất lượng.
