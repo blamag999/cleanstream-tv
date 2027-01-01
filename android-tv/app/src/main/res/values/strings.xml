@@ -20,6 +20,12 @@
     <string name="app_version_info">Phiên bản đang dùng</string>
     <string name="app_version_details">Phiên bản: %1$s\nVersion code: %2$d</string>
     <string name="app_version_read_failed">Không đọc được thông tin phiên bản.</string>
+    <string name="playback_error_log">Nhật ký lỗi phát video</string>
+    <string name="playback_error_log_empty">Chưa ghi nhận lỗi phát video.</string>
+    <string name="playback_error_log_count">Nhật ký lỗi (%1$d)</string>
+    <string name="playback_error_log_detail">Chi tiết sự cố</string>
+    <string name="playback_error_log_clear">Xóa nhật ký</string>
+    <string name="playback_error_log_cleared">Đã xóa nhật ký lỗi.</string>
     <string name="update_checking">Đang kiểm tra bản cập nhật…</string>
     <string name="update_none">Chưa có bản cập nhật mới.</string>
     <string name="update_found">Có bản cập nhật %1$s</string>
