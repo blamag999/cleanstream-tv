@@ -256,6 +256,7 @@ final class BackupManager {
             } else if (value instanceof Boolean) editor.putBoolean(key, (Boolean) value);
             else if (value instanceof Integer) editor.putInt(key, (Integer) value);
             else if (value instanceof Long) editor.putLong(key, (Long) value);
+            else if (value instanceof Double || value instanceof Float) editor.putFloat(key, ((Number) value).floatValue());
             else if (value instanceof Number) editor.putLong(key, ((Number) value).longValue());
             else editor.putString(key, String.valueOf(value));
         }
