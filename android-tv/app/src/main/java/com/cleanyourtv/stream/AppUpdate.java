@@ -89,6 +89,10 @@ final class AppUpdate {
     }
 
     private static void download(Activity activity, String url) {
+        if (!BackupManager.hasFolder(activity)) {
+            notify(activity, R.string.backup_choose_folder_first);
+            return;
+        }
         if (!activity.getPackageManager().canRequestPackageInstalls()) {
             new AlertDialog.Builder(activity)
                     .setMessage(R.string.update_permission)
