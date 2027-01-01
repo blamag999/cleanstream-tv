@@ -77,6 +77,7 @@ public final class PlayerActivity extends Activity {
     private long lastLiveProgressAt;
     private long lastLivePositionMs = -1L;
     private long liveBufferingSince;
+    private long liveNotPlayingSince;
     private long liveRecoveryStartedAt;
     private int liveRecoveryCount;
     private boolean liveRecoveryInProgress;
@@ -99,6 +100,7 @@ public final class PlayerActivity extends Activity {
             } else {
                 liveBufferingSince = 0L;
                 if (state == Player.STATE_READY && player.isPlaying()) {
+                    liveNotPlayingSince = 0L;
                     long position = player.getCurrentPosition();
                     if (lastLivePositionMs < 0L || position > lastLivePositionMs + 250L
                             || position < lastLivePositionMs - 1_000L) {
@@ -110,7 +112,13 @@ public final class PlayerActivity extends Activity {
                     } else if (lastLiveProgressAt > 0L && now - lastLiveProgressAt >= LIVE_STALL_TIMEOUT_MS) {
                         attemptLiveRecovery("P001", "Vị trí phát không tiến triển trong 20 giây");
                     }
+                } else if (state == Player.STATE_READY && player.getPlayWhenReady()) {
+                    if (liveNotPlayingSince == 0L) liveNotPlayingSince = now;
+                    if (now - liveNotPlayingSince >= LIVE_STALL_TIMEOUT_MS) {
+                        attemptLiveRecovery("P001", "Player READY nhưng không còn trạng thái đang phát");
+                    }
                 } else if (state == Player.STATE_READY) {
+                    liveNotPlayingSince = 0L;
                     lastLiveProgressAt = now;
                     lastLivePositionMs = player.getCurrentPosition();
                 }
@@ -866,7 +874,8 @@ public final class PlayerActivity extends Activity {
     private void showPlaybackError() {
         if (playerDialog != null || isFinishing()) return;
         playerStatus.setVisibility(View.GONE);
-        boolean alternatives = currentLink != null && episodes.get(episodeIndex).size() > 1;
+        boolean hasEpisodeGroup = episodeIndex >= 0 && episodeIndex < episodes.size();
+        boolean alternatives = currentLink != null && hasEpisodeGroup && episodes.get(episodeIndex).size() > 1;
         boolean episodeChoice = episodes.size() > 1;
         List<CharSequence> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
@@ -915,6 +924,8 @@ public final class PlayerActivity extends Activity {
         super.onStop();
         started = false;
         liveWatchdogStarted = false;
+        liveRecoveryInProgress = false;
+        liveNotPlayingSince = 0L;
         handler.removeCallbacks(liveWatchdog);
         clearNextEpisode();
         handler.removeCallbacksAndMessages(null);
