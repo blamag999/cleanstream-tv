@@ -519,8 +519,7 @@ public final class PlayerActivity extends Activity {
                     if (isFinishing() || isDestroyed()) return;
                     liveChannels = new ArrayList<>(fetched);
                     renderLiveChannelRows();
-                    if (liveChannelButton != null) liveChannelButton.setVisibility(
-                            liveChannels.isEmpty() ? View.GONE : View.VISIBLE);
+                    addQuickSelectionControls();
                 });
             } catch (Exception ignored) {
                 // Keep the current stream usable even if the channel list cannot be reloaded.
