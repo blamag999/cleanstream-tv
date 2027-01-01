@@ -78,28 +78,12 @@ Lệnh deploy thực hiện triển khai lên tài khoản Cloudflare đang đư
 
 ## Phát hành Android TV
 
-Quy trình phát hành hiện tại là **thủ công**, không tự chạy khi push commit.
-
-1. Mở [GitHub Actions — Build Android TV APK](https://github.com/blamag999/cleanstream-tv/actions/workflows/android-tv-release.yml).
-2. Chọn nhánh `main`.
-3. Chọn **Run workflow**, nhập phiên bản `1.7.4`.
-4. Workflow build APK, sau đó kiểm tra package `com.cleanyourtv.stream`, `versionName` và SHA-256 của chứng thư ký đã cấu hình.
-5. Nếu toàn bộ bước thành công và tag chưa tồn tại, workflow tạo GitHub Release `v1.7.4` và đính kèm APK.
-
-Tên APK phát hành:
-
-```text
-QuayPhim-TV-v1.7.4.apk
-```
-
-Workflow cũng lưu một artifact Actions tên `QuayPhim-TV-v1.7.4` trong 30 ngày. Nếu tag phiên bản đã tồn tại, workflow sẽ dừng để tránh ghi đè release cũ. Việc tăng `versionName`, `versionCode` và cập nhật điều kiện kiểm tra phiên bản trong workflow phải được thực hiện đồng bộ trước lần phát hành tiếp theo.
-
-Nhánh PR này đã nâng mã nguồn lên v1.7.5 / versionCode 16, nhưng workflow hiện vẫn khóa ở v1.7.4 / versionCode 15. Vì vậy **không chạy workflow phát hành cho đến khi có yêu cầu phát hành riêng và cập nhật đồng bộ các điều kiện phiên bản**. Không có release mới chỉ vì cập nhật README hoặc push code.
-
+Quy trình phát hành hiện tại vẫn là thủ công, nhưng workflow và các điều kiện phiên bản chưa được đồng bộ với nhánh PR này. **Không chạy workflow phát hành** cho đến khi có yêu cầu phát hành riêng và cập nhật đồng bộ `versionName`, `versionCode`, tag và kiểm tra phiên bản. Không có release tự động khi push code.
 
 ## Kế hoạch bản kế tiếp — sao lưu và rollback
 
 - Phạm vi sao lưu: cài đặt, lịch sử/danh sách đang xem, tiến độ xem và mốc bỏ qua QC; không sao lưu nguồn phim/IPTV do tải online.
 - Trước khi gỡ ứng dụng để cài APK cũ, phải xuất và xác minh dữ liệu trong thư mục dùng chung; không gỡ nếu backup lỗi.
 - Giữ 2 APK dự phòng gần nhất, hỗ trợ ghim một bản ổn định; rollback cài lại APK gốc sau uninstall nên không cần nâng versionCode giả.
+- Xuất log lỗi riêng theo versionName/versionCode ra thư mục dùng chung trước khi uninstall để log vẫn tồn tại sau rollback.
 - Đây là phạm vi đã thống nhất, chưa được triển khai/kiểm thử đầy đủ. Không phát hành cho đến khi hoàn tất backup/restore, kiểm tra tương thích dữ liệu và kiểm thử trên Android TV.
