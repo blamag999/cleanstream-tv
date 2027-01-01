@@ -67,8 +67,8 @@ public final class PlaybackErrorLog {
             String time = format.format(new Date(item.optLong("time")));
             result.add(time + "  [" + item.optString("code", "P000") + "] "
                     + item.optString("channel", "Không rõ kênh")
-                    + "\\n" + item.optString("result", "")
-                    + (item.optString("detail").isEmpty() ? "" : "\\n" + item.optString("detail")));
+                    + "\n" + item.optString("result", "")
+                    + (item.optString("detail").isEmpty() ? "" : "\n" + item.optString("detail")));
         }
         return result;
     }
