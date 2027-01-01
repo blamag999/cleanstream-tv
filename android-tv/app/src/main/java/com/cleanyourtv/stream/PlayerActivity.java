@@ -904,7 +904,7 @@ public final class PlayerActivity extends Activity {
                         playbackReady = true;
                         if (isLiveSource()) {
                             liveHasReachedReady = true;
-                            liveStableSince = 0L;
+                            liveStableSince = SystemClock.elapsedRealtime();
                         }
                         if (isLiveSource() && player != null && player.getPlayWhenReady()) {
                             lastLivePositionMs = player.getCurrentPosition();
