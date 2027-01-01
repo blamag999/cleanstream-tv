@@ -22,7 +22,9 @@ Nguồn bên ngoài có thể thay đổi API, đường dẫn hoặc chính sá
 ## Android TV — v1.7.3
 
 - Baseline giao diện phục hồi từ tag `v1.6.0`; các thay đổi giao diện được giới hạn theo tài liệu `TV_UI_V16_RESTORE.md`.
-- Cài đặt có mục **Phiên bản đang dùng** để xem `versionName` và `versionCode` của APK hiện tại. OTA chọn APK theo asset versioned của release và vẫn hỗ trợ tên APK cũ.\n- UP/DOWN trong thanh bên chỉ di chuyển giữa các mục; ở hai đầu danh sách không nhảy sang vùng nội dung. LEFT/RIGHT mới chuyển vùng focus.\n- Khi thanh điều khiển player đang ẩn: LEFT/RIGHT tua lùi/tiến 10 giây; OK/ENTER phát hoặc tạm dừng; UP/DOWN hiện thanh điều khiển và chuyển focus.
+- Cài đặt có mục **Phiên bản đang dùng** để xem `versionName` và `versionCode` của APK hiện tại. OTA chọn APK theo asset versioned của release và vẫn hỗ trợ tên APK cũ.
+- UP/DOWN trong thanh bên chỉ di chuyển giữa các mục; ở hai đầu danh sách không nhảy sang vùng nội dung. LEFT/RIGHT mới chuyển vùng focus.
+- Khi thanh điều khiển player đang ẩn: LEFT/RIGHT tua lùi/tiến 10 giây; OK/ENTER phát hoặc tạm dừng; UP/DOWN hiện thanh điều khiển và chuyển focus.
 - Khi thanh điều khiển đang hiện, D-pad được chuyển cho cơ chế focus của Media3.
 - Có nút **Chọn tập** khi nội dung có nhiều tập và **Chọn nguồn** khi tập đang chọn có nhiều luồng.
 - Thanh điều khiển tự ẩn theo timeout hiện tại 5 giây.
