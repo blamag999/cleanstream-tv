@@ -652,6 +652,18 @@ public final class PlayerActivity extends Activity {
                     updatePauseIndicator();
                 }
                 @Override public void onPlayWhenReadyChanged(boolean ready, int reason) {
+                    if (isLiveSource()) {
+                        if (ready) {
+                            liveNotPlayingSince = 0L;
+                            lastLivePositionMs = player == null ? -1L : player.getCurrentPosition();
+                            lastLiveProgressAt = SystemClock.elapsedRealtime();
+                            startLiveWatchdog();
+                        } else {
+                            // A deliberate user pause is not a stalled-stream condition.
+                            liveNotPlayingSince = 0L;
+                            liveBufferingSince = 0L;
+                        }
+                    }
                     updatePauseIndicator();
                 }
                 @Override public void onPositionDiscontinuity(Player.PositionInfo oldPosition,
