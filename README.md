@@ -78,7 +78,7 @@ Lệnh deploy thực hiện triển khai lên tài khoản Cloudflare đang đư
 
 ## Phát hành Android TV
 
-Quy trình phát hành hiện tại vẫn là thủ công, nhưng workflow và các điều kiện phiên bản chưa được đồng bộ với nhánh PR này. **Không chạy workflow phát hành** cho đến khi có yêu cầu phát hành riêng và cập nhật đồng bộ `versionName`, `versionCode`, tag và kiểm tra phiên bản. Không có release tự động khi push code.
+Workflow phát hành vẫn là `workflow_dispatch`, chỉ chạy trên `main`; hiện đã khóa đúng mục tiêu v1.7.4 / versionCode 15. **Không chạy workflow hoặc tạo release** cho đến khi có yêu cầu phát hành rõ ràng. Không có release tự động khi push code.
 
 ## Sao lưu, phục hồi và rollback
 
