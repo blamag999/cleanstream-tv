@@ -86,7 +86,7 @@ Quy trình phát hành hiện tại vẫn là thủ công, nhưng workflow và c
 - Trước khi gỡ ứng dụng để cài APK cũ, phải xuất và xác minh dữ liệu trong thư mục dùng chung; không gỡ nếu backup lỗi.
 - Giữ 2 APK dự phòng gần nhất, hỗ trợ ghim một bản ổn định; rollback cài lại APK gốc sau uninstall nên không cần nâng versionCode giả.
 - Xuất log lỗi riêng theo versionName/versionCode ra thư mục dùng chung trước khi uninstall để log vẫn tồn tại sau rollback.
-- Bản hiện tại cung cấp chọn thư mục qua Android Storage Access Framework; sao lưu JSON có manifest/schema và kiểm tra đọc lại; phục hồi cài đặt, danh sách đang xem, tiến độ, mốc bỏ qua QC và nhật ký lỗi; không xuất URL/danh sách nguồn online.
+- Bản hiện tại cung cấp chọn thư mục qua Android Storage Access Framework; sao lưu JSON có manifest/schema và kiểm tra đọc lại; phục hồi cài đặt, danh sách đang xem, tiến độ, mốc bỏ qua QC và nhật ký lỗi; không xuất danh sách nguồn online; URL sources.json tùy chỉnh được giữ như một thiết lập.
 - Trước mỗi OTA, ứng dụng lưu APK đang cài vào thư mục dùng chung; giữ 2 APK gần nhất và cho phép ghim một APK ổn định. APK dự phòng nằm ngoài vùng dữ liệu riêng và sống sót sau uninstall.
 - Rollback chuẩn bị gói sao lưu rồi hướng dẫn người dùng gỡ ứng dụng, cài APK cũ từ trình quản lý tệp, chọn lại thư mục và phục hồi. Android thu hồi quyền SAF khi uninstall nên phải cấp quyền thư mục lại.
 - Lưu ý tương thích: bản stable hiện tại v1.7.3 chưa có trình nhập backup. Bản v1.7.4 có thể tạo và phục hồi backup, nhưng rollback trực tiếp từ v1.7.4 về v1.7.3 sẽ không thể nhập backup bằng giao diện v1.7.3; cần một APK recovery tương thích nếu muốn bảo toàn dữ liệu ngay trong lần rollback đầu tiên.
