@@ -77,6 +77,9 @@ public final class MainActivity extends Activity {
     private boolean focusResultsAfterSearch;
     private boolean updatingSearchField;
     private boolean initialFocusApplied;
+    // Preserve independent D-pad positions when moving between the sidebar and content grid.
+    private int lastSidebarFocusIndex = -1;
+    private int lastGridFocusPosition = -1;
     private volatile int loadGeneration;
     private int nextPage = 1;
     private boolean loading;
@@ -103,7 +106,14 @@ public final class MainActivity extends Activity {
     private TextView focusedBadge;
     private TextView focusedTitle;
     private final ViewTreeObserver.OnGlobalFocusChangeListener gridFocusListener =
-            (oldFocus, newFocus) -> updateFocusedTitle(newFocus);
+            (oldFocus, newFocus) -> {
+                RecyclerView.ViewHolder holder = newFocus == null ? null : grid.findContainingViewHolder(newFocus);
+                if (holder != null && holder.getBindingAdapter() == adapter) {
+                    int position = holder.getBindingAdapterPosition();
+                    if (position != RecyclerView.NO_POSITION) lastGridFocusPosition = position;
+                }
+                updateFocusedTitle(newFocus);
+            };
 
     private View watchUndoBar;
     private View watchUndoAction;
@@ -255,6 +265,7 @@ public final class MainActivity extends Activity {
         row.setId(View.generateViewId());
         row.setOnClickListener(v -> action.run());
         row.setOnFocusChangeListener((v, hasFocus) -> {
+            if (hasFocus) lastSidebarFocusIndex = sidebar.indexOfChild(row);
             updateSidebarRowStyle(row, hasFocus || isSelectedSidebarRow(row));
             applyOverflowMarquee(row, hasFocus, 2, 0, minHeightPx);
             if (!hasFocus) {
@@ -306,6 +317,41 @@ public final class MainActivity extends Activity {
     private boolean focusActiveSidebarRow() {
         View row = activeSidebarRow();
         return row != null && row.requestFocus();
+    }
+
+    private boolean focusRememberedSidebarRow() {
+        if (sidebar.getChildCount() == 0) return false;
+        int index = lastSidebarFocusIndex;
+        if (index < 0 || index >= sidebar.getChildCount()) {
+            View active = activeSidebarRow();
+            index = active == null ? 0 : sidebar.indexOfChild(active);
+        }
+        View row = sidebar.getChildAt(Math.max(0, index));
+        return row != null && row.requestFocus();
+    }
+
+    private boolean focusRememberedGridItem() {
+        if (grid.getVisibility() != View.VISIBLE || adapter == null || adapter.getItemCount() == 0) {
+            return false;
+        }
+        int position = lastGridFocusPosition;
+        if (position < 0 || position >= adapter.getItemCount()) position = 0;
+        final int targetPosition = position;
+        grid.scrollToPosition(targetPosition);
+        grid.post(() -> {
+            if (grid.getVisibility() != View.VISIBLE || adapter == null
+                    || targetPosition >= adapter.getItemCount()) return;
+            RecyclerView.ViewHolder holder = grid.findViewHolderForAdapterPosition(targetPosition);
+            if (holder != null) {
+                holder.itemView.requestFocus();
+            } else {
+                grid.post(() -> {
+                    RecyclerView.ViewHolder attached = grid.findViewHolderForAdapterPosition(targetPosition);
+                    if (attached != null) attached.itemView.requestFocus();
+                });
+            }
+        });
+        return true;
     }
 
     private String categoryName(SourceConfig.Source source) {
@@ -1057,6 +1103,7 @@ public final class MainActivity extends Activity {
         closeWatchUndo(false);
         ++loadGeneration;
         selected = source;
+        lastGridFocusPosition = -1;
         globalSearch = false;
         historyMode = false;
         pageFailed = false;
@@ -1162,7 +1209,7 @@ public final class MainActivity extends Activity {
                     return true;
                 }
                 if (code == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                    if (!focusClosest(grid, focused, true)) focusPrimaryContentTarget();
+                    if (!focusRememberedGridItem()) focusPrimaryContentTarget();
                     return true;
                 }
             }
@@ -1293,7 +1340,7 @@ public final class MainActivity extends Activity {
                 RecyclerView.ViewHolder holder = grid.findContainingViewHolder(focused);
                 if (holder != null) {
                     if (code == KeyEvent.KEYCODE_DPAD_LEFT && isFirstColumn(holder.itemView)) {
-                        if (!focusClosest(sidebar, holder.itemView, false)) focusActiveSidebarRow();
+                        focusRememberedSidebarRow();
                         return true;
                     }
                     if (code == KeyEvent.KEYCODE_DPAD_UP) {

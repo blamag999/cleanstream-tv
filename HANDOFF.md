@@ -1,18 +1,19 @@
 # HANDOFF — Quầy Phim TV
 
-- Repo: `blamag999/cleanstream-tv`; stable v1.7.3 / code14, tag/APK gốc giữ nguyên.
-- Nhánh làm việc: `ui/live-channel-logo-grid`, PR #10.
-- Phiên bản chức năng kế tiếp: **v1.7.10 / code22**.
-- Danh sách TV/IPTV hiển thị logo và tên đầy đủ bên dưới, bố cục ba kênh mỗi hàng; logo FIT_CENTER.
-- Panel danh sách dùng nền xanh bán trong suốt, gradient và viền sáng kiểu kính mờ; đây là hiệu ứng giả lập, chưa blur video thực.
-- Focus D-pad theo hàng/cột, ưu tiên kênh đang phát.
-- Nút Play/Pause và Danh sách kênh trên TV player được gom thành một cụm canh giữa.
-- Player tự ẩn thanh điều khiển sau **5 giây** (app/src/main/res/layout/activity_player.xml).
-- Khi thanh điều khiển đang hiện, nhấn Back chỉ ẩn thanh và đưa focus về player; không tính là lần xác nhận thoát.
-- Khi thanh đã ẩn, vẫn giữ cơ chế nhấn Back hai lần trong 2 giây để thoát kênh/phim.
-- Khi panel danh sách kênh mở, Back chỉ đóng panel.
-- Đã tăng versionName/versionCode lên 1.7.10 / 22 cho thay đổi hành vi điều khiển.
-- README đã cập nhật; stable v1.7.3 và tag/APK không thay đổi.
+- Repo: `blamag999/cleanstream-tv`.
+- Nhánh làm việc: `ui/pro-player-selection-icons-versioning`; PR #11 vẫn mở, chưa merge.
+- Stable: v1.7.7 / versionCode 19.
+- Icon Chọn tập/Danh sách kênh: `ic_select_content`; icon Nguồn phát: `ic_select_source`.
+- IPTV drawer focus kênh đang phát; sidebar và lưới nội dung nhớ focus độc lập.
+- Watchdog IPTV: lần tải đầu chờ 60 giây.
+- Sau mỗi lần tự khôi phục, luồng có tối đa 30 giây để buffer lại; không áp dụng ngưỡng 5 giây trong khoảng chờ này.
+- Chỉ kiểm tra đứng hình sau khi player đã phát ổn định 30 giây; sau đó đứng hình quá 5 giây mới kích hoạt phục hồi.
+- Mỗi lần phục hồi chờ 10 giây; tối đa 3 lần tự động.
+- Lỗi mạng/timeout: thử prepare lại URL hiện tại trước, không tải lại M3U ngay.
+- Lỗi HTTP hoặc watchdog phát hiện luồng đứng/buffering: làm mới M3U để tìm URL mới; nếu refresh lỗi thì dùng URL cũ.
+- HLS `BehindLiveWindowException`: seek về vị trí live mặc định rồi prepare lại, không thay URL.
+- Grace period 30 giây được giữ qua READY để bao phủ cả trường hợp vừa phát đã rebuffer; hết thời hạn hoặc đổi kênh mới reset. Đổi kênh cũng reset bộ đếm watchdog.
+- Gradle mặc định stable v1.7.7/code19; workflow tự tính version kế tiếp từ release mới nhất.
+- Không chạy GitHub Actions để verify/test; workflow chỉ chạy khi người dùng yêu cầu.
 - Chưa chạy Gradle build, unit tests, emulator hoặc Android TV thực tế.
-- Không chạy GitHub Actions để verify; chưa tạo release/merge.
-- Bước tiếp theo: build local và thử Back với thanh điều khiển hiện/ẩn, panel danh sách kênh mở, và xác nhận thoát hai lần.
+- Bước tiếp theo: review diff và build local; chỉ merge khi người dùng duyệt.

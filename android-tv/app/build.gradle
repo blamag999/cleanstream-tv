@@ -10,8 +10,10 @@ android {
         applicationId 'com.cleanyourtv.stream'
         minSdk 26
         targetSdk 34
-        versionCode 22
-        versionName '1.7.10'
+        // Release workflow injects the next version from the latest published release.
+        // Local builds default to the current stable release and never pre-increment it.
+        versionCode (System.getenv('RELEASE_VERSION_CODE') ?: '19').toInteger()
+        versionName System.getenv('RELEASE_VERSION') ?: '1.7.7'
     }
 
     signingConfigs {
