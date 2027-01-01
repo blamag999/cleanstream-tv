@@ -1,93 +1,39 @@
 # Quầy Phim
 
-Quầy Phim là dự án gồm ứng dụng Android TV và Stremio addon, dùng cấu hình nguồn nội dung tập trung trong `sources.json`.
+Ứng dụng Android TV xem phim và truyền hình trực tuyến, sử dụng danh mục nguồn nội dung tập trung trong `sources.json`. Repository cũng chứa Stremio addon.
 
-> **Trạng thái hiện tại:** nhánh sửa lỗi `fix/sidebar-settings-home-version`, Android TV **v1.7.4** (versionCode `15`). Nhánh này lấy giao diện v1.6.0 làm baseline phục hồi, giữ cập nhật điều khiển D-pad của player và bổ sung danh sách kênh IPTV trong Player, tự khôi phục luồng M3U khi phát đứng, nhật ký lỗi gắn với phiên bản và sao lưu/rollback Chưa build hoặc kiểm thử APK; cần xác minh trên Android TV trước khi phát hành.
+## Thành phần
+- `android-tv/`: ứng dụng Android TV, player AndroidX Media3/ExoPlayer.
+- `stremio-addon/`: Stremio addon và cấu hình triển khai Cloudflare Workers.
+- `sources.json`: cấu hình nguồn catalog, tìm kiếm, chi tiết và M3U.
+- `TV_UI_V16_RESTORE.md`: yêu cầu giao diện, player và kiểm thử Android TV.
+- `HANDOFF.md`: hiện trạng bàn giao gần nhất (tối đa 80 dòng).
 
-## Thành phần dự án
+## Android TV
 
-| Thư mục / tệp | Chức năng |
-|---|---|
-| `android-tv/` | Ứng dụng Android TV; player sử dụng AndroidX Media3/ExoPlayer. |
-| `stremio-addon/` | Mã nguồn Stremio addon, script kiểm thử và cấu hình triển khai Cloudflare Workers bằng Wrangler. |
-| `sources.json` | Danh sách và cấu hình nguồn nội dung dùng chung: loại nguồn, URL catalog/search/detail, ánh xạ dữ liệu và thiết lập lọc quảng cáo HLS. |
-| `TV_UI_V16_RESTORE.md` | Baseline giao diện v1.6 và yêu cầu/kiểm thử player. |
+**Release ổn định mới nhất:** v1.7.3 (versionCode 14).  
+**Bản đang phát triển:** v1.7.4 (versionCode 15), chưa phát hành.
 
-## Nguồn nội dung
+Các chức năng chính:
+- Duyệt danh mục phim/TV, tìm kiếm, lịch sử xem và tiếp tục phát.
+- Player Media3 hỗ trợ phim, tập phim, nhiều luồng và điều khiển D-pad.
+- IPTV M3U có drawer danh sách kênh ngay trong player; video tiếp tục chạy khi drawer mở.
+- Tự phục hồi luồng M3U khi vị trí phát không tiến triển trong 5 giây; kiểm tra mỗi 2 giây, tối đa 3 lần thử. Buffering liên tục có ngưỡng riêng 30 giây. Trước retry, ứng dụng tải lại playlist để lấy URL mới của kênh.
+- Nhật ký lỗi phát cục bộ tối đa 200 mục; không lưu URL luồng hoặc thông tin xác thực.
+- v1.7.4 bổ sung sao lưu/phục hồi cài đặt, lịch sử xem, tiến độ và nhật ký; quản lý APK dự phòng và hướng dẫn rollback.
+- APK recovery v1.7.3 có trình nhập backup đang được chuẩn bị để hỗ trợ phục hồi dữ liệu khi quay lại bản ổn định cũ.
 
-`sources.json` khai báo các nguồn nội dung theo định dạng M3U và JSON API. Cấu hình hỗ trợ phân loại nội dung, ánh xạ trường dữ liệu, URL dự phòng ở những nguồn đã khai báo và thiết lập lọc quảng cáo HLS.
+## Sao lưu và rollback
+- Backup JSON lưu trong thư mục dùng chung do người dùng chọn qua Android Storage Access Framework.
+- Trước khi gỡ app để rollback, phải tạo và xác minh backup.
+- APK dự phòng được lưu ngoài vùng dữ liệu ứng dụng; Android sẽ yêu cầu cấp lại quyền thư mục sau khi cài lại.
+- APK gốc v1.7.3 cần được giữ nguyên; recovery APK cùng versionCode chỉ bổ sung khả năng nhập backup, không thay thế APK gốc.
 
-Nguồn bên ngoài có thể thay đổi API, đường dẫn hoặc chính sách truy cập. Việc có cấu hình trong repository không bảo đảm nguồn luôn trực tuyến hoặc mọi nội dung đều phát được. Chỉ cấu hình và sử dụng nguồn mà bạn có quyền truy cập.
-
-## Android TV — v1.7.4
-
-- Baseline giao diện phục hồi từ tag `v1.6.0`; các thay đổi giao diện được giới hạn theo tài liệu `TV_UI_V16_RESTORE.md`.
-- Phiên bản ứng dụng (ví dụ `v1.7.4`) hiển thị ngay trên thanh tiêu đề màn hình chính; trong Cài đặt vẫn có mục **Phiên bản đang dùng** để xem thêm `versionCode`.
-- UP/DOWN điều hướng trong thanh bên; từ mục đầu tiên có thể nhấn UP để vào **Cài đặt**, và từ Cài đặt nhấn DOWN để quay lại danh mục đầu tiên. LEFT/RIGHT vẫn chuyển vùng focus.
-- Với luồng M3U/TV: watchdog kiểm tra tiến trình phát, tự thử khôi phục tối đa 3 lần khi phát đứng hoặc buffering kéo dài; nếu thất bại hiển thị lỗi để người dùng chọn thao tác tiếp.
-- Nhật ký lỗi phát video lưu cục bộ tối đa 200 mục, xem/xóa trong Cài đặt. Mỗi mục ghi versionName/versionCode của bản app tại thời điểm lỗi; không lưu URL luồng hoặc thông tin xác thực.
-- Khi thanh điều khiển player đang ẩn: LEFT/RIGHT tua lùi/tiến 10 giây; OK/ENTER phát hoặc tạm dừng; UP/DOWN hiện thanh điều khiển và chuyển focus.
-- Khi thanh điều khiển đang hiện, D-pad được chuyển cho cơ chế focus của Media3.
-- Có nút **Chọn tập** khi nội dung có nhiều tập và **Chọn nguồn** khi tập đang chọn có nhiều luồng.
-- Thanh điều khiển tự ẩn theo timeout hiện tại 5 giây.
-
-Đây là mô tả hành vi đã được cập nhật trong mã nguồn; cần kiểm thử thực tế trên Android TV/emulator để xác nhận điều hướng focus, phát nội dung và tương thích thiết bị.
-
-### Kiểm thử local
-
-Từ thư mục repository:
-
-```bash
-cd android-tv
-./gradlew :app:testReleaseUnitTest
-```
-
-Trên Windows:
-
-```bat
-cd android-tv
-gradlew.bat :app:testReleaseUnitTest
-```
-
-Build APK release local:
-
-```bash
-./gradlew :app:assembleRelease
-```
-
-Build local không thay thế bước xác minh APK đã ký bằng chứng thư phát hành của dự án. Không coi APK local là bản phát hành chính thức nếu chưa kiểm tra package, version và chữ ký.
+## Phát triển và phát hành
+- Thực hiện build/test local trước khi xác nhận chất lượng.
+- Không dùng GitHub Actions để verify hoặc test.
+- Workflow phát hành chỉ chạy khi người dùng yêu cầu rõ ràng; không tự phát hành, merge hoặc tạo stable release.
+- Mỗi thay đổi chức năng/lỗi phải tăng versionName và versionCode. Chỉ merge hoặc đồng bộ mã nguồn thì không tăng version.
 
 ## Stremio addon
-
-Từ thư mục addon:
-
-```bash
-cd stremio-addon
-npm install
-npm test
-```
-
-Chạy môi trường phát triển hoặc triển khai Cloudflare Workers bằng Wrangler:
-
-```bash
-npm run dev
-npm run deploy
-```
-
-Lệnh deploy thực hiện triển khai lên tài khoản Cloudflare đang được cấu hình trong môi trường; không chạy nếu chưa chủ động thiết lập và muốn triển khai.
-
-## Phát hành Android TV
-
-Workflow phát hành vẫn là `workflow_dispatch`, chỉ chạy trên `main`; hiện đã khóa đúng mục tiêu v1.7.4 / versionCode 15. **Không chạy workflow hoặc tạo release** cho đến khi có yêu cầu phát hành rõ ràng. Không có release tự động khi push code.
-
-## Sao lưu, phục hồi và rollback
-
-- Phạm vi sao lưu: cài đặt, lịch sử/danh sách đang xem, tiến độ xem và mốc bỏ qua QC; không sao lưu nguồn phim/IPTV do tải online.
-- Trước khi gỡ ứng dụng để cài APK cũ, phải xuất và xác minh dữ liệu trong thư mục dùng chung; không gỡ nếu backup lỗi.
-- Giữ 2 APK dự phòng gần nhất, hỗ trợ ghim một bản ổn định; rollback cài lại APK gốc sau uninstall nên không cần nâng versionCode giả.
-- Xuất log lỗi riêng theo versionName/versionCode ra thư mục dùng chung trước khi uninstall để log vẫn tồn tại sau rollback.
-- Bản hiện tại cung cấp chọn thư mục qua Android Storage Access Framework; sao lưu JSON có manifest/schema và kiểm tra đọc lại; phục hồi cài đặt, danh sách đang xem, tiến độ, mốc bỏ qua QC và nhật ký lỗi; không xuất danh sách nguồn online; URL sources.json tùy chỉnh được giữ như một thiết lập.
-- Trước mỗi OTA, ứng dụng lưu APK đang cài vào thư mục dùng chung; giữ 2 APK gần nhất và cho phép ghim một APK ổn định. APK dự phòng nằm ngoài vùng dữ liệu riêng và sống sót sau uninstall.
-- Rollback chuẩn bị gói sao lưu rồi hướng dẫn người dùng gỡ ứng dụng, cài APK cũ từ trình quản lý tệp, chọn lại thư mục và phục hồi. Android thu hồi quyền SAF khi uninstall nên phải cấp quyền thư mục lại.
-- Lưu ý tương thích: bản stable hiện tại v1.7.3 chưa có trình nhập backup. Bản v1.7.4 có thể tạo và phục hồi backup, nhưng rollback trực tiếp từ v1.7.4 về v1.7.3 sẽ không thể nhập backup bằng giao diện v1.7.3; cần một APK recovery tương thích nếu muốn bảo toàn dữ liệu ngay trong lần rollback đầu tiên.
-- Chưa build hoặc kiểm thử runtime; không phát hành cho đến khi kiểm tra backup/restore, quản lý APK, luồng rollback và IPTV trên Android TV.
+Từ `stremio-addon/`: chạy `npm install`, `npm test`; dùng `npm run dev` để chạy local. Chỉ chạy `npm run deploy` khi chủ động yêu cầu triển khai Cloudflare Workers.
