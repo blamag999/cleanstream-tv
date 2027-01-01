@@ -12,7 +12,7 @@
 - Lỗi mạng/timeout: thử prepare lại URL hiện tại trước, không tải lại M3U ngay.
 - Lỗi HTTP hoặc watchdog phát hiện luồng đứng/buffering: làm mới M3U để tìm URL mới; nếu refresh lỗi thì dùng URL cũ.
 - HLS `BehindLiveWindowException`: seek về vị trí live mặc định rồi prepare lại, không thay URL.
-- READY sẽ kết thúc grace period; đổi kênh reset bộ đếm và trạng thái watchdog.
+- Grace period 30 giây được giữ qua READY để bao phủ cả trường hợp vừa phát đã rebuffer; hết thời hạn hoặc đổi kênh mới reset. Đổi kênh cũng reset bộ đếm watchdog.
 - Gradle mặc định stable v1.7.7/code19; workflow tự tính version kế tiếp từ release mới nhất.
 - Không chạy GitHub Actions để verify/test; workflow chỉ chạy khi người dùng yêu cầu.
 - Chưa chạy Gradle build, unit tests, emulator hoặc Android TV thực tế.
