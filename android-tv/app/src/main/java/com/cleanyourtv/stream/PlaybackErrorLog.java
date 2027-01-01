@@ -34,6 +34,16 @@ public final class PlaybackErrorLog {
         JSONObject entry = new JSONObject();
         try {
             entry.put("time", System.currentTimeMillis());
+            try {
+                android.content.pm.PackageInfo app = context.getPackageManager()
+                        .getPackageInfo(context.getPackageName(), 0);
+                entry.put("versionName", app.versionName == null ? "" : app.versionName);
+                entry.put("versionCode", android.os.Build.VERSION.SDK_INT >= 28
+                        ? app.getLongVersionCode() : app.versionCode);
+            } catch (Exception ignored) {
+                entry.put("versionName", "unknown");
+                entry.put("versionCode", -1);
+            }
             entry.put("code", safe(code, 12));
             entry.put("channel", safe(channel, 100));
             entry.put("detail", safe(detail, 240));
@@ -65,7 +75,10 @@ public final class PlaybackErrorLog {
             JSONObject item = entries.optJSONObject(i);
             if (item == null) continue;
             String time = format.format(new Date(item.optLong("time")));
-            result.add(time + "  [" + item.optString("code", "P000") + "] "
+            String version = item.optString("versionName", "—");
+            long versionCode = item.optLong("versionCode", -1L);
+            result.add(time + "  [v" + version + " / " + versionCode + "] ["
+                    + item.optString("code", "P000") + "] "
                     + item.optString("channel", "Không rõ kênh")
                     + "\n" + item.optString("result", "")
                     + (item.optString("detail").isEmpty() ? "" : "\n" + item.optString("detail")));
