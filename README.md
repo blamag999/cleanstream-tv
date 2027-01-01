@@ -2,7 +2,7 @@
 
 Quầy Phim là dự án gồm ứng dụng Android TV và Stremio addon, dùng cấu hình nguồn nội dung tập trung trong `sources.json`.
 
-> **Trạng thái hiện tại:** nhánh sửa lỗi `fix/sidebar-settings-home-version`, Android TV **v1.7.3** (versionCode `15`). Nhánh này lấy giao diện v1.6.0 làm baseline phục hồi và giữ các cập nhật điều khiển D-pad của player. Bao gồm hiển thị phiên bản đang cài, sửa điều hướng D-pad thanh bên và sửa chọn asset APK cho cập nhật trong app. Chưa chạy build/release; cần kiểm tra APK thực tế sau khi phát hành.
+> **Trạng thái hiện tại:** nhánh sửa lỗi `fix/sidebar-settings-home-version`, Android TV **v1.7.5** (versionCode `16`). Nhánh này lấy giao diện v1.6.0 làm baseline phục hồi, giữ cập nhật điều khiển D-pad của player và bổ sung tự khôi phục luồng M3U khi phát đứng cùng nhật ký lỗi cục bộ. Chưa build hoặc kiểm thử APK; cần xác minh trên Android TV trước khi phát hành.
 
 ## Thành phần dự án
 
@@ -19,11 +19,13 @@ Quầy Phim là dự án gồm ứng dụng Android TV và Stremio addon, dùng 
 
 Nguồn bên ngoài có thể thay đổi API, đường dẫn hoặc chính sách truy cập. Việc có cấu hình trong repository không bảo đảm nguồn luôn trực tuyến hoặc mọi nội dung đều phát được. Chỉ cấu hình và sử dụng nguồn mà bạn có quyền truy cập.
 
-## Android TV — v1.7.3
+## Android TV — v1.7.5
 
 - Baseline giao diện phục hồi từ tag `v1.6.0`; các thay đổi giao diện được giới hạn theo tài liệu `TV_UI_V16_RESTORE.md`.
 - Phiên bản ứng dụng (ví dụ `v1.7.4`) hiển thị ngay trên thanh tiêu đề màn hình chính; trong Cài đặt vẫn có mục **Phiên bản đang dùng** để xem thêm `versionCode`.
 - UP/DOWN điều hướng trong thanh bên; từ mục đầu tiên có thể nhấn UP để vào **Cài đặt**, và từ Cài đặt nhấn DOWN để quay lại danh mục đầu tiên. LEFT/RIGHT vẫn chuyển vùng focus.
+- Với luồng M3U/TV: watchdog kiểm tra tiến trình phát, tự thử khôi phục tối đa 3 lần khi phát đứng hoặc buffering kéo dài; nếu thất bại hiển thị lỗi để người dùng chọn thao tác tiếp.
+- Nhật ký lỗi phát video lưu cục bộ tối đa 200 mục, xem/xóa trong Cài đặt. Nhật ký chỉ lưu mã lỗi, tên kênh, thời điểm và thông tin chẩn đoán; không lưu URL luồng hoặc thông tin xác thực.
 - Khi thanh điều khiển player đang ẩn: LEFT/RIGHT tua lùi/tiến 10 giây; OK/ENTER phát hoặc tạm dừng; UP/DOWN hiện thanh điều khiển và chuyển focus.
 - Khi thanh điều khiển đang hiện, D-pad được chuyển cho cơ chế focus của Media3.
 - Có nút **Chọn tập** khi nội dung có nhiều tập và **Chọn nguồn** khi tập đang chọn có nhiều luồng.
