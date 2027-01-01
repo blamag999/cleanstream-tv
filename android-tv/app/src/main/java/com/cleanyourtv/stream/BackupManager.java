@@ -165,12 +165,7 @@ final class BackupManager {
         String version = safeVersion(app.versionName == null ? "unknown" : app.versionName);
         long code = Build.VERSION.SDK_INT >= 28 ? app.getLongVersionCode() : app.versionCode;
         String name = APK_PREFIX + "v" + version + "-c" + code + ".apk";
-        byte[] apk;
-        try (InputStream in = new FileInputStream(info.sourceDir)) {
-            apk = readAll(in);
-        }
-        if (apk.length == 0) throw new IOException("APK hiện tại rỗng");
-        writeDocument(context, tree, name, "application/vnd.android.package-archive", apk);
+        copyInstalledApk(context, tree, name, info.sourceDir);
         pruneApks(context, tree);
     }
 
@@ -354,6 +349,31 @@ final class BackupManager {
             }
         }
         return null;
+    }
+
+    private static void copyInstalledApk(Context context, Uri tree, String name, String sourcePath)
+            throws Exception {
+        Uri existing = findDocument(context, tree, name);
+        if (existing != null) DocumentsContract.deleteDocument(context.getContentResolver(), existing);
+        Uri parent = DocumentsContract.buildDocumentUriUsingTree(
+                tree, DocumentsContract.getTreeDocumentId(tree));
+        Uri file = DocumentsContract.createDocument(context.getContentResolver(), parent,
+                "application/vnd.android.package-archive", name);
+        if (file == null) throw new IOException("Không tạo được file APK dự phòng");
+        long total = 0L;
+        try (InputStream in = new FileInputStream(sourcePath);
+             OutputStream out = context.getContentResolver().openOutputStream(file, "w")) {
+            if (out == null) throw new IOException("Không ghi được APK dự phòng");
+            byte[] buffer = new byte[16 * 1024];
+            int count;
+            while ((count = in.read(buffer)) != -1) {
+                total += count;
+                if (total > 128L * 1024L * 1024L) throw new IOException("APK vượt giới hạn dung lượng");
+                out.write(buffer, 0, count);
+            }
+            out.flush();
+        }
+        if (total == 0L) throw new IOException("APK hiện tại rỗng");
     }
 
     private static Uri writeDocument(Context context, Uri tree, String name, String mime, byte[] bytes)
