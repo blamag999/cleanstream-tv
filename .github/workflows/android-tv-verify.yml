@@ -1,0 +1,53 @@
+name: Verify Android TV build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android-tv/**"
+      - ".github/workflows/android-tv-verify.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-tv-build-verification
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK packages
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platforms;android-34 build-tools;34.0.0
+
+      - name: Run unit tests and build release variant
+        working-directory: android-tv
+        shell: bash
+        run: |
+          bash ./gradlew :app:testReleaseUnitTest :app:assembleRelease --no-daemon --console=plain
+          apk="app/build/outputs/apk/release/app-release.apk"
+          test -s "$apk"
+          metadata="$ANDROID_HOME/build-tools/34.0.0/aapt dump badging "$apk""
+          grep -F "name='com.cleanyourtv.stream'" <<< "$metadata" >/dev/null
+          grep -F "versionName='1.7.2'" <<< "$metadata" >/dev/null
+          grep -F "versionCode='12'" <<< "$metadata" >/dev/null
+
+      - name: Upload verification APK (debug-signed, not for release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuayPhim-TV-v1.7.2-build-verification
+          path: android-tv/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
