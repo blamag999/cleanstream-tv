@@ -1031,19 +1031,24 @@ public final class MainActivity extends Activity {
         } else if (requestCode == BackupManager.REQUEST_RESTORE
                 && resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
             android.net.Uri backup = data.getData();
-            IO.execute(() -> {
-                try {
-                    BackupManager.restoreBackup(this, backup);
-                    runOnUiThread(() -> {
-                        Toast.makeText(this, R.string.backup_restore_done, Toast.LENGTH_LONG).show();
-                        reloadSources();
-                        if (historyMode) renderHistory();
-                    });
-                } catch (Exception error) {
-                    runOnUiThread(() -> Toast.makeText(this,
-                            getString(R.string.backup_failed, error.getMessage()), Toast.LENGTH_LONG).show());
-                }
-            });
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.backup_restore_action)
+                    .setMessage(R.string.backup_restore_confirm)
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.backup_restore_action, (dialog, which) -> IO.execute(() -> {
+                        try {
+                            BackupManager.restoreBackup(this, backup);
+                            runOnUiThread(() -> {
+                                Toast.makeText(this, R.string.backup_restore_done, Toast.LENGTH_LONG).show();
+                                reloadSources();
+                                if (historyMode) renderHistory();
+                            });
+                        } catch (Exception error) {
+                            runOnUiThread(() -> Toast.makeText(this,
+                                    getString(R.string.backup_failed, error.getMessage()), Toast.LENGTH_LONG).show());
+                        }
+                    }))
+                    .show();
         }
     }
 
