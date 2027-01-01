@@ -725,6 +725,7 @@ public final class PlayerActivity extends Activity {
                                 livePlaybackGeneration++;
                             }
                             liveRecoveryInProgress = false;
+                            liveRecoveryCount = 0;
                             liveNotPlayingSince = 0L;
                             liveBufferingSince = 0L;
                         }
