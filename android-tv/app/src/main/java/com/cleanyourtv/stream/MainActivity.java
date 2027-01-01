@@ -860,15 +860,34 @@ public final class MainActivity extends Activity {
                 getString(R.string.movie_sources_settings),
                 getString(R.string.btn_refresh),
                 getString(R.string.sources_url_title),
-                getString(R.string.check_app_update)
+                getString(R.string.check_app_update),
+                getString(R.string.app_version_info)
         }, -1, choice -> {
             switch (choice) {
                 case 0: showMovieSourceVisibility(); break;
                 case 1: reloadSources(); break;
                 case 2: showSourcesUrlDialog(); break;
                 case 3: AppUpdate.check(this); break;
+                case 4: showInstalledVersion(); break;
             }
         });
+    }
+
+    private void showInstalledVersion() {
+        try {
+            android.content.pm.PackageInfo info =
+                    getPackageManager().getPackageInfo(getPackageName(), 0);
+            String versionName = info.versionName == null ? "—" : info.versionName;
+            long versionCode = android.os.Build.VERSION.SDK_INT >= 28
+                    ? info.getLongVersionCode() : info.versionCode;
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.app_version_info)
+                    .setMessage(getString(R.string.app_version_details, versionName, versionCode))
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+        } catch (Exception error) {
+            Toast.makeText(this, R.string.app_version_read_failed, Toast.LENGTH_SHORT).show();
+        }
     }
 
     private List<SourceConfig.Source> visibleSidebarSources() {
@@ -1079,8 +1098,16 @@ public final class MainActivity extends Activity {
             }
 
             if (focused != null && focused.getParent() == sidebar) {
-                if (code == KeyEvent.KEYCODE_DPAD_UP && sidebar.indexOfChild(focused) == 0) {
-                    return btnConfig.requestFocus();
+                int index = sidebar.indexOfChild(focused);
+                if (code == KeyEvent.KEYCODE_DPAD_UP) {
+                    if (index > 0) sidebar.getChildAt(index - 1).requestFocus();
+                    return true;
+                }
+                if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    if (index >= 0 && index < sidebar.getChildCount() - 1) {
+                        sidebar.getChildAt(index + 1).requestFocus();
+                    }
+                    return true;
                 }
                 if (code == KeyEvent.KEYCODE_DPAD_LEFT) {
                     return true;
