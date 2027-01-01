@@ -14,6 +14,8 @@ import android.view.View;
 import android.view.Gravity;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -68,6 +70,11 @@ public final class PlayerActivity extends Activity {
     private View playPauseControl;
     private View pauseIndicator;
     private TextView playerStatus;
+    private FrameLayout liveChannelPanel;
+    private LinearLayout liveChannelRows;
+    private View liveChannelButton;
+    private List<SourceConfig.MediaItem> liveChannels = new ArrayList<>();
+    private boolean liveChannelDrawerOpen;
     private long savedPosition;
     private boolean playWhenReady = true;
     private boolean playbackReady;
@@ -221,12 +228,14 @@ public final class PlayerActivity extends Activity {
                 .putExtra("providerName", source.providerName)
                 .putExtra("series", source.series)
                 .putExtra("type", source.type)
+                .putExtra("sourceUrl", source.url)
                 .putExtra("baseUrl", source.baseUrl)
                 .putExtra("detailUrl", source.detailUrl)
                 .putExtra("detailFallbackUrl", source.detailFallbackUrl)
                 .putExtra("fields", source.fields.toString())
                 .putExtra("defaultSkipRanges", SkipRanges.formatText(source.defaultSkipRanges))
                 .putExtra("mediaId", item.id)
+                .putExtra("channelId", item.id)
                 .putExtra("mediaTitle", item.title)
                 .putExtra("poster", item.poster)
                 .putExtra("directUrl", item.directStreamUrl));
@@ -239,8 +248,8 @@ public final class PlayerActivity extends Activity {
         Intent intent = getIntent();
         try {
             source = new SourceConfig.Source(intent.getStringExtra("sourceId"),
-                    intent.getStringExtra("sourceName"), intent.getStringExtra("type"), "",
-                    intent.getStringExtra("baseUrl"), "", "", intent.getStringExtra("detailUrl"),
+                    intent.getStringExtra("sourceName"), intent.getStringExtra("type"),
+                    intent.getStringExtra("sourceUrl"), intent.getStringExtra("baseUrl"), "", "", intent.getStringExtra("detailUrl"),
                     "", "", intent.getStringExtra("detailFallbackUrl"),
                     new JSONObject(intent.getStringExtra("fields")),
                     SkipRanges.parseText(intent.getStringExtra("defaultSkipRanges")),
@@ -259,6 +268,11 @@ public final class PlayerActivity extends Activity {
         playerView = findViewById(R.id.playerView);
         pauseIndicator = findViewById(R.id.pauseIndicator);
         playerStatus = findViewById(R.id.playerStatus);
+        if (isLiveSource()) {
+            liveChannels = LiveChannelStore.get(source.id);
+            createLiveChannelDrawer();
+            if (liveChannels.isEmpty() && !source.url.isEmpty()) reloadLiveChannels();
+        }
         configureBottomControls();
         playerView.setOnClickListener(v -> {
             if (player != null) revealControls(false);
@@ -322,13 +336,15 @@ public final class PlayerActivity extends Activity {
         if (episodic || episodes.size() > 1) {
             addSelectionButton(R.string.choose_episode, Gravity.START, () -> showEpisodes(false));
         }
-        if (episodeIndex >= 0 && episodeIndex < episodes.size()
+        if (isLiveSource()) {
+            liveChannelButton = addSelectionButton(R.string.live_channels, Gravity.END, this::showLiveChannels);
+        } else if (episodeIndex >= 0 && episodeIndex < episodes.size()
                 && episodes.get(episodeIndex).size() > 1) {
             addSelectionButton(R.string.choose_stream, Gravity.END, this::showServers);
         }
     }
 
-    private void addSelectionButton(int labelId, int gravity, Runnable action) {
+    private View addSelectionButton(int labelId, int gravity, Runnable action) {
         TextView button = new TextView(this);
         button.setText(labelId);
         button.setTag("quick-selection");
@@ -344,6 +360,120 @@ public final class PlayerActivity extends Activity {
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, gravity | Gravity.CENTER_VERTICAL);
         bottomControls.addView(button, params);
+        return button;
+    }
+
+    private void createLiveChannelDrawer() {
+        FrameLayout content = findViewById(android.R.id.content);
+        liveChannelPanel = new FrameLayout(this);
+        liveChannelPanel.setVisibility(View.GONE);
+        liveChannelPanel.setFocusable(true);
+        liveChannelPanel.setBackgroundColor(0xE6121B2A);
+        int width = Math.round(360 * getResources().getDisplayMetrics().density);
+        FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
+                width, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START | Gravity.CENTER_VERTICAL);
+        panelParams.topMargin = Math.round(24 * getResources().getDisplayMetrics().density);
+        panelParams.bottomMargin = Math.round(24 * getResources().getDisplayMetrics().density);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        liveChannelRows = new LinearLayout(this);
+        liveChannelRows.setOrientation(LinearLayout.VERTICAL);
+        int padding = Math.round(18 * getResources().getDisplayMetrics().density);
+        liveChannelRows.setPadding(padding, padding, padding, padding);
+        scroll.addView(liveChannelRows, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        liveChannelPanel.addView(scroll, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        content.addView(liveChannelPanel, panelParams);
+        renderLiveChannelRows();
+    }
+
+    private void reloadLiveChannels() {
+        IO.execute(() -> {
+            try {
+                List<SourceConfig.MediaItem> fetched = SourceConfig.fetchItems(source, 1);
+                LiveChannelStore.put(source.id, fetched);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    liveChannels = new ArrayList<>(fetched);
+                    renderLiveChannelRows();
+                    if (liveChannelButton != null) liveChannelButton.setVisibility(
+                            liveChannels.isEmpty() ? View.GONE : View.VISIBLE);
+                });
+            } catch (Exception ignored) {
+                // Keep the current stream usable even if the channel list cannot be reloaded.
+            }
+        });
+    }
+
+    private void renderLiveChannelRows() {
+        if (liveChannelRows == null) return;
+        liveChannelRows.removeAllViews();
+        for (SourceConfig.MediaItem channel : liveChannels) {
+            TextView row = new TextView(this);
+            boolean active = item != null && item.id.equals(channel.id);
+            row.setText((active ? "▶  " : "") + channel.title);
+            row.setTextColor(0xFFFFFFFF);
+            row.setTextSize(17);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            int horizontal = Math.round(14 * getResources().getDisplayMetrics().density);
+            row.setPadding(horizontal, 0, horizontal, 0);
+            row.setMinHeight(Math.round(52 * getResources().getDisplayMetrics().density));
+            row.setFocusable(true);
+            row.setClickable(true);
+            row.setSingleLine(true);
+            row.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            row.setBackgroundResource(R.drawable.tv_menu_row_bg);
+            row.setOnClickListener(v -> selectLiveChannel(channel));
+            liveChannelRows.addView(row, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+    }
+
+    private void showLiveChannels() {
+        if (!isLiveSource() || liveChannelDrawerOpen || liveChannels.isEmpty()) return;
+        liveChannelDrawerOpen = true;
+        playerView.setControllerShowTimeoutMs(0);
+        playerView.showController();
+        liveChannelPanel.setVisibility(View.VISIBLE);
+        renderLiveChannelRows();
+        int selected = 0;
+        for (int i = 0; i < liveChannels.size(); i++) {
+            if (item != null && item.id.equals(liveChannels.get(i).id)) {
+                selected = i;
+                break;
+            }
+        }
+        final int focusIndex = selected;
+        liveChannelPanel.post(() -> {
+            if (!liveChannelDrawerOpen || liveChannelRows.getChildCount() == 0) return;
+            View row = liveChannelRows.getChildAt(Math.min(focusIndex, liveChannelRows.getChildCount() - 1));
+            row.requestFocus();
+            row.requestRectangleOnScreen(new android.graphics.Rect(0, 0, row.getWidth(), row.getHeight()), false);
+        });
+    }
+
+    private void closeLiveChannels() {
+        if (!liveChannelDrawerOpen) return;
+        liveChannelDrawerOpen = false;
+        liveChannelPanel.setVisibility(View.GONE);
+        playerView.setControllerShowTimeoutMs(5_000);
+        if (controlsVisible() && liveChannelButton != null) liveChannelButton.requestFocus();
+        else playerView.requestFocus();
+    }
+
+    private void selectLiveChannel(SourceConfig.MediaItem channel) {
+        if (channel == null || (item != null && item.id.equals(channel.id))) {
+            closeLiveChannels();
+            return;
+        }
+        item = channel;
+        renderLiveChannelRows();
+        closeLiveChannels();
+        startLink(new SourceConfig.StreamLink(channel.title, channel.directStreamUrl), 0L, true);
+        playerView.showController();
+        if (liveChannelButton != null) liveChannelButton.requestFocus();
     }
 
     private void revealControls(boolean focusLast) {
@@ -615,6 +745,10 @@ public final class PlayerActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (liveChannelDrawerOpen) {
+            closeLiveChannels();
+            return;
+        }
         if (cancelNextEpisode()) return;
         long now = SystemClock.elapsedRealtime();
         if (now < backDeadline) {
@@ -630,10 +764,25 @@ public final class PlayerActivity extends Activity {
         int code = event.getKeyCode();
         if (event.getAction() == KeyEvent.ACTION_DOWN && code != KeyEvent.KEYCODE_BACK) backDeadline = 0;
         boolean select = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER;
+        if (liveChannelDrawerOpen) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_LEFT) {
+                closeLiveChannels();
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
+                    || select || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_BACK) {
+                return super.dispatchKeyEvent(event);
+            }
+        }
+        if (playerDialog != null) return super.dispatchKeyEvent(event);
         if (player != null && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)) {
             if (!controlsVisible()) {
                 if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-                    revealControls(code == KeyEvent.KEYCODE_DPAD_DOWN);
+                    if (code == KeyEvent.KEYCODE_DPAD_UP && isLiveSource() && !liveChannels.isEmpty()) {
+                        showLiveChannels();
+                    } else {
+                        revealControls(code == KeyEvent.KEYCODE_DPAD_DOWN);
+                    }
                 }
                 return true;
             }
