@@ -24,14 +24,14 @@
 Không tuyên bố UI đã đạt nếu chưa build và chạy thử trên Android TV/emulator. Không tạo release hoặc cập nhật tag ổn định khi chưa có yêu cầu riêng.
 
 
-## Bổ sung v1.7.3 — Player Android TV
+## Bổ sung v1.7.2 — Player Android TV
 - Khi thanh điều khiển ẩn: LEFT/RIGHT tua lùi/tiến 10 giây; OK/ENTER phát/tạm dừng; UP hiện thanh và focus nút phát/tạm dừng; DOWN hiện thanh và focus điều khiển cuối.
 - Khi thanh điều khiển hiện: phím điều hướng được chuyển cho hệ thống focus của Media3; OK kích hoạt nút đang focus. Không dùng DOWN để mở danh sách tập.
 - Nút **Chọn tập** và **Chọn nguồn** được đưa ra thanh điều khiển riêng, chỉ hiện khi có nhiều lựa chọn tương ứng. Các mục vẫn giữ trong menu cài đặt phát để tương thích.
 - Live stream không hỗ trợ seek sẽ không bị tua; phím media rewind/fast-forward tiếp tục tuân theo khả năng seek của stream.
 - Tự ẩn thanh điều khiển sau thời gian mặc định 5 giây.
 
-## Kiểm thử bắt buộc cho v1.7.3
+## Kiểm thử bắt buộc cho v1.7.2
 - D-pad khi thanh điều khiển ẩn và khi hiện; focus UP/DOWN và điều hướng qua các nút.
 - OK/ENTER trên nút phát/tạm dừng và các nút chọn tập/nguồn.
 - Phát phim đơn, phim nhiều tập, tập có nhiều nguồn; đổi tập/nguồn không làm mất vị trí xem ngoài hành vi hiện có.
@@ -40,7 +40,7 @@ Không tuyên bố UI đã đạt nếu chưa build và chạy thử trên Andro
 
 ## Build workflow correction — 2027-01-01
 - GitHub Actions run #11 failed at `PlayerActivity.java:157`: a call to `revealControls()` did not match the method signature `revealControls(boolean)`. Fixed by calling `revealControls(false)`.
-- Workflow trigger remains **manual only** (`workflow_dispatch`); pushing commits does not start a build or publish a release.
-- When manually triggered with version `1.7.3`, the workflow builds and verifies the signed APK, names it `QuayPhim-TV-v1.7.3.apk`, and uploads an artifact named `QuayPhim-TV-v1.7.3` (30-day retention).
-- The same manual run then creates GitHub Release `v1.7.3` and attaches the versioned APK. Existing release tags are checked before building; an existing tag blocks the run rather than being overwritten.
-- Required validation includes package name, versionName, and signing certificate SHA-256. The build has not yet been verified successfully for the latest source until a manual Actions run completes.
+- Workflow phát hành vẫn là **thủ công** (`workflow_dispatch`) và chỉ chạy trên `main`; không tự phát hành khi push.
+- Phiên bản giữ nguyên `versionName 1.7.2`, `versionCode 12`; không tăng version chỉ vì đồng bộ nhánh.
+- Lỗi biên dịch ở lần chạy #11 là lời gọi `revealControls()` thiếu tham số. Mã hiện tại dùng `revealControls(false)`.
+- Các lần chạy #12 và #13 dừng ở bước kiểm tra đầu vào/nhánh, không phải kết quả build Java. Cần chạy workflow xác minh build riêng để xác nhận bản mã hiện tại.
