@@ -40,6 +40,10 @@ public final class PlayerActivity extends Activity {
     private static final String KEY_RESUME_PREFIX = "resume_";
     private static final long MIN_RESUME_MS = 5_000L;
     private static final long SAVE_INTERVAL_MS = 10_000L;
+    private static final long LIVE_STALL_TIMEOUT_MS = 20_000L;
+    private static final long LIVE_BUFFER_TIMEOUT_MS = 30_000L;
+    private static final int MAX_LIVE_RECOVERIES = 3;
+    private static final long[] LIVE_RETRY_DELAYS_MS = {3_000L, 6_000L, 10_000L};
     private final Handler handler = new Handler(Looper.getMainLooper());
     private ExoPlayer player;
     private TextView skipBanner;
@@ -70,6 +74,101 @@ public final class PlayerActivity extends Activity {
     private boolean completed;
     private long lastSavedAt;
     private long lastSkippedTarget = -1L;
+    private long lastLiveProgressAt;
+    private long lastLivePositionMs = -1L;
+    private long liveBufferingSince;
+    private long liveRecoveryStartedAt;
+    private int liveRecoveryCount;
+    private boolean liveRecoveryInProgress;
+    private boolean liveWatchdogStarted;
+
+    private final Runnable liveWatchdog = new Runnable() {
+        @Override public void run() {
+            if (!started || !isLiveSource() || player == null || isFinishing()) return;
+            if (liveRecoveryInProgress || !player.getPlayWhenReady()) {
+                handler.postDelayed(this, 2_000L);
+                return;
+            }
+            long now = SystemClock.elapsedRealtime();
+            int state = player.getPlaybackState();
+            if (state == Player.STATE_BUFFERING) {
+                if (liveBufferingSince == 0L) liveBufferingSince = now;
+                if (now - liveBufferingSince >= LIVE_BUFFER_TIMEOUT_MS) {
+                    attemptLiveRecovery("P002", "Buffering kéo dài quá 30 giây");
+                }
+            } else {
+                liveBufferingSince = 0L;
+                if (state == Player.STATE_READY && player.isPlaying()) {
+                    long position = player.getCurrentPosition();
+                    if (lastLivePositionMs < 0L || position > lastLivePositionMs + 250L
+                            || position < lastLivePositionMs - 1_000L) {
+                        lastLivePositionMs = position;
+                        lastLiveProgressAt = now;
+                        if (liveRecoveryCount > 0 && now - liveRecoveryStartedAt >= 30_000L) {
+                            liveRecoveryCount = 0;
+                        }
+                    } else if (lastLiveProgressAt > 0L && now - lastLiveProgressAt >= LIVE_STALL_TIMEOUT_MS) {
+                        attemptLiveRecovery("P001", "Vị trí phát không tiến triển trong 20 giây");
+                    }
+                } else if (state == Player.STATE_READY) {
+                    lastLiveProgressAt = now;
+                    lastLivePositionMs = player.getCurrentPosition();
+                }
+            }
+            handler.postDelayed(this, 2_000L);
+        }
+    };
+
+    private boolean isLiveSource() {
+        return source != null && "m3u".equals(source.type);
+    }
+
+    private void startLiveWatchdog() {
+        if (!isLiveSource() || liveWatchdogStarted) return;
+        liveWatchdogStarted = true;
+        lastLivePositionMs = player == null ? -1L : player.getCurrentPosition();
+        lastLiveProgressAt = SystemClock.elapsedRealtime();
+        handler.removeCallbacks(liveWatchdog);
+        handler.postDelayed(liveWatchdog, 2_000L);
+    }
+
+    private void attemptLiveRecovery(String code, String detail) {
+        if (!isLiveSource() || player == null || currentLink == null || liveRecoveryInProgress) return;
+        if (liveRecoveryCount >= MAX_LIVE_RECOVERIES) {
+            PlaybackErrorLog.add(this, "P006", item == null ? "Kênh TV" : item.title,
+                    code + ": " + detail, liveRecoveryCount, "Khôi phục tự động thất bại");
+            liveRecoveryInProgress = false;
+            Toast.makeText(this, "P006 · Không thể tự khôi phục. Mở Nhật ký lỗi trong Cài đặt.", Toast.LENGTH_LONG).show();
+            showPlaybackError();
+            return;
+        }
+        int attempt = ++liveRecoveryCount;
+        long delay = LIVE_RETRY_DELAYS_MS[attempt - 1];
+        liveRecoveryInProgress = true;
+        liveRecoveryStartedAt = SystemClock.elapsedRealtime();
+        PlaybackErrorLog.add(this, code, item == null ? "Kênh TV" : item.title,
+                detail, attempt, "Thử khôi phục sau " + (delay / 1000L) + " giây");
+        showBanner("Tín hiệu bị gián đoạn · Đang khôi phục " + attempt + "/" + MAX_LIVE_RECOVERIES, delay);
+        handler.postDelayed(() -> {
+            if (!started || player == null || currentLink == null || isFinishing()) {
+                liveRecoveryInProgress = false;
+                return;
+            }
+            try {
+                player.stop();
+                player.setMediaItem(MediaItem.fromUri(currentLink.url));
+                player.prepare();
+                player.setPlayWhenReady(true);
+                lastLivePositionMs = -1L;
+                lastLiveProgressAt = SystemClock.elapsedRealtime();
+                liveBufferingSince = 0L;
+                liveRecoveryInProgress = false;
+            } catch (Exception failure) {
+                liveRecoveryInProgress = false;
+                attemptLiveRecovery("P003", failure.getClass().getSimpleName());
+            }
+        }, delay);
+    }
 
     private final Runnable skipWatcher = new Runnable() {
         @Override
@@ -381,7 +480,13 @@ public final class PlayerActivity extends Activity {
             playerView.setPlayer(player);
             player.addListener(new Player.Listener() {
                 @Override public void onPlaybackStateChanged(int state) {
-                    if (state == Player.STATE_READY) playbackReady = true;
+                    if (state == Player.STATE_READY) {
+                        playbackReady = true;
+                        if (isLiveSource() && player != null && player.getPlayWhenReady()) {
+                            lastLivePositionMs = player.getCurrentPosition();
+                            lastLiveProgressAt = SystemClock.elapsedRealtime();
+                        }
+                    }
                     if (state == Player.STATE_ENDED) finishPlayback();
                     updatePauseIndicator();
                 }
@@ -399,7 +504,14 @@ public final class PlayerActivity extends Activity {
                     }
                 }
                 @Override public void onPlayerError(PlaybackException error) {
-                    showPlaybackError();
+                    if (isLiveSource()) {
+                        String name = error.getErrorCodeName();
+                        String code = name != null && (name.contains("NETWORK") || name.contains("TIMEOUT"))
+                                ? "P003" : name != null && name.contains("HTTP") ? "P004" : "P007";
+                        attemptLiveRecovery(code, name == null ? "Media3 playback error" : name);
+                    } else {
+                        showPlaybackError();
+                    }
                 }
             });
             handler.removeCallbacks(skipWatcher);
@@ -408,6 +520,7 @@ public final class PlayerActivity extends Activity {
         player.setMediaItem(MediaItem.fromUri(link.url), position);
         player.prepare();
         player.setPlayWhenReady(autoplay);
+        if (isLiveSource() && autoplay) startLiveWatchdog();
         updatePauseIndicator();
     }
 
@@ -801,6 +914,8 @@ public final class PlayerActivity extends Activity {
     protected void onStop() {
         super.onStop();
         started = false;
+        liveWatchdogStarted = false;
+        handler.removeCallbacks(liveWatchdog);
         clearNextEpisode();
         handler.removeCallbacksAndMessages(null);
         if (player != null) {
