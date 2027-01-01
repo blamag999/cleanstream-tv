@@ -382,6 +382,14 @@ final class BackupManager {
             out.flush();
         }
         if (total == 0L) throw new IOException("APK hiện tại rỗng");
+        long verified = 0L;
+        try (InputStream check = context.getContentResolver().openInputStream(file)) {
+            if (check == null) throw new IOException("Không xác minh được APK dự phòng");
+            byte[] buffer = new byte[16 * 1024];
+            int count;
+            while ((count = check.read(buffer)) != -1) verified += count;
+        }
+        if (verified != total) throw new IOException("APK dự phòng không đầy đủ");
     }
 
     private static Uri writeDocument(Context context, Uri tree, String name, String mime, byte[] bytes)
