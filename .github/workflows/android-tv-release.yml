@@ -6,7 +6,7 @@ on:
       version:
         description: "Android versionName (X.Y.Z)"
         required: true
-        default: "1.7.2"
+        default: "1.7.3"
         type: string
 
 permissions:
@@ -26,8 +26,8 @@ jobs:
       - name: Validate release input
         shell: bash
         run: |
-          [[ "$GITHUB_REF" == refs/heads/restore-v1.6-ui-fix ]]
-          [[ "$RELEASE_VERSION" == "1.7.2" ]]
+          [[ "$GITHUB_REF" == refs/heads/main ]]
+          [[ "$RELEASE_VERSION" == "1.7.3" ]]
           [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           git ls-remote --tags origin "refs/tags/v$RELEASE_VERSION" > "$RUNNER_TEMP/tag-check.txt"
           if grep -q "refs/tags/v$RELEASE_VERSION" "$RUNNER_TEMP/tag-check.txt"; then
