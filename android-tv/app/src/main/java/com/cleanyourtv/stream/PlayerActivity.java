@@ -94,6 +94,7 @@ public final class PlayerActivity extends Activity {
     private long liveRecoveryStartedAt;
     private long liveRecoveryBufferGraceUntil;
     private long liveStableSince;
+    private long liveReadySince;
     private int liveRecoveryCount;
     private boolean liveRecoveryInProgress;
     private boolean liveRecoveryExhausted;
@@ -153,8 +154,11 @@ public final class PlayerActivity extends Activity {
                     }
                 } else if (state == Player.STATE_READY && player.getPlayWhenReady()) {
                     if (liveNotPlayingSince == 0L) liveNotPlayingSince = now;
-                    if (liveStableSince > 0L
-                            && now - liveStableSince >= LIVE_STABLE_BEFORE_WATCHDOG_MS
+                    boolean hadStablePlayback = liveStableSince > 0L
+                            && now - liveStableSince >= LIVE_STABLE_BEFORE_WATCHDOG_MS;
+                    boolean readyTooLong = liveReadySince > 0L
+                            && now - liveReadySince >= LIVE_STABLE_BEFORE_WATCHDOG_MS;
+                    if ((hadStablePlayback || readyTooLong)
                             && now - liveNotPlayingSince >= LIVE_STALL_TIMEOUT_MS) {
                         attemptLiveRecovery("P001", "Player READY nhưng không còn trạng thái đang phát");
                     }
@@ -885,6 +889,7 @@ public final class PlayerActivity extends Activity {
             liveRecoveryStartedAt = 0L;
             liveRecoveryBufferGraceUntil = 0L;
             liveStableSince = 0L;
+            liveReadySince = 0L;
         }
         savedPosition = position;
         completed = false;
@@ -904,7 +909,8 @@ public final class PlayerActivity extends Activity {
                         playbackReady = true;
                         if (isLiveSource()) {
                             liveHasReachedReady = true;
-                            liveStableSince = SystemClock.elapsedRealtime();
+                            liveReadySince = SystemClock.elapsedRealtime();
+                            liveStableSince = 0L;
                         }
                         if (isLiveSource() && player != null && player.getPlayWhenReady()) {
                             lastLivePositionMs = player.getCurrentPosition();
@@ -918,6 +924,8 @@ public final class PlayerActivity extends Activity {
                     if (isLiveSource()) {
                         if (ready) {
                             liveNotPlayingSince = 0L;
+                            liveReadySince = SystemClock.elapsedRealtime();
+                            liveStableSince = 0L;
                             lastLivePositionMs = player == null ? -1L : player.getCurrentPosition();
                             lastLiveProgressAt = SystemClock.elapsedRealtime();
                             startLiveWatchdog();
