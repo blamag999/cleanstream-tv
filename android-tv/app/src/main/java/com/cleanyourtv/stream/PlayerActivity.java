@@ -46,9 +46,10 @@ public final class PlayerActivity extends Activity {
     private static final long MIN_RESUME_MS = 5_000L;
     private static final long SAVE_INTERVAL_MS = 10_000L;
     private static final long LIVE_STALL_TIMEOUT_MS = 5_000L;
-    private static final long LIVE_BUFFER_TIMEOUT_MS = 30_000L;
+    private static final long LIVE_INITIAL_BUFFER_TIMEOUT_MS = 60_000L;
+    private static final long LIVE_REBUFFER_TIMEOUT_MS = 5_000L;
     private static final int MAX_LIVE_RECOVERIES = 3;
-    private static final long[] LIVE_RETRY_DELAYS_MS = {3_000L, 6_000L, 10_000L};
+    private static final long LIVE_RETRY_DELAY_MS = 10_000L;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private ExoPlayer player;
     private TextView skipBanner;
@@ -93,6 +94,7 @@ public final class PlayerActivity extends Activity {
     private boolean liveRecoveryInProgress;
     private boolean liveRecoveryExhausted;
     private boolean liveWatchdogStarted;
+    private boolean liveHasReachedReady;
     private Runnable liveRecoveryRunnable;
     // Invalidates delayed retries whenever the user changes channel or playback is restarted.
     private int livePlaybackGeneration;
@@ -108,8 +110,12 @@ public final class PlayerActivity extends Activity {
             int state = player.getPlaybackState();
             if (state == Player.STATE_BUFFERING) {
                 if (liveBufferingSince == 0L) liveBufferingSince = now;
-                if (now - liveBufferingSince >= LIVE_BUFFER_TIMEOUT_MS) {
-                    attemptLiveRecovery("P002", "Buffering kéo dài quá 5 giây");
+                long bufferingTimeout = liveHasReachedReady
+                        ? LIVE_REBUFFER_TIMEOUT_MS : LIVE_INITIAL_BUFFER_TIMEOUT_MS;
+                if (now - liveBufferingSince >= bufferingTimeout) {
+                    attemptLiveRecovery("P002", liveHasReachedReady
+                            ? "Buffering sau khi phát kéo dài quá 5 giây"
+                            : "Lần tải kênh đầu tiên kéo dài quá 60 giây");
                 }
             } else {
                 liveBufferingSince = 0L;
@@ -166,7 +172,7 @@ public final class PlayerActivity extends Activity {
             return;
         }
         int attempt = ++liveRecoveryCount;
-        long delay = LIVE_RETRY_DELAYS_MS[attempt - 1];
+        long delay = LIVE_RETRY_DELAY_MS;
         liveRecoveryInProgress = true;
         liveRecoveryStartedAt = SystemClock.elapsedRealtime();
         final int expectedGeneration = livePlaybackGeneration;
@@ -810,6 +816,7 @@ public final class PlayerActivity extends Activity {
             liveRecoveryInProgress = false;
             liveRecoveryExhausted = false;
             liveBufferingSince = 0L;
+            liveHasReachedReady = false;
             liveNotPlayingSince = 0L;
             liveRecoveryStartedAt = 0L;
         }
@@ -829,6 +836,7 @@ public final class PlayerActivity extends Activity {
                 @Override public void onPlaybackStateChanged(int state) {
                     if (state == Player.STATE_READY) {
                         playbackReady = true;
+                        if (isLiveSource()) liveHasReachedReady = true;
                         if (isLiveSource() && player != null && player.getPlayWhenReady()) {
                             lastLivePositionMs = player.getCurrentPosition();
                             lastLiveProgressAt = SystemClock.elapsedRealtime();
