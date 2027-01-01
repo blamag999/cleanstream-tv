@@ -2,12 +2,6 @@ name: Build Android TV APK
 
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Android versionName (X.Y.Z)"
-        required: true
-        default: "1.7.4"
-        type: string
 
 permissions:
   contents: write
@@ -20,40 +14,9 @@ jobs:
   build-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      RELEASE_VERSION: ${{ inputs.version }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - name: Validate release input
-        shell: bash
-        run: |
-          set -euo pipefail
-          [[ "$GITHUB_REF" == refs/heads/main ]]
-          [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-
-          app_version_name="$(sed -nE "s/^[[:space:]]*versionName[[:space:]]+'([^']+)'.*/\1/p" android-tv/app/build.gradle | head -n1)"
-          app_version_code="$(sed -nE "s/^[[:space:]]*versionCode[[:space:]]+([0-9]+).*/\1/p" android-tv/app/build.gradle | head -n1)"
-          if [[ -z "$app_version_name" || -z "$app_version_code" ]]; then
-            echo "::error::Could not read versionName/versionCode from android-tv/app/build.gradle."
-            exit 1
-          fi
-          if [[ "$RELEASE_VERSION" != "$app_version_name" ]]; then
-            echo "::error::Requested release v$RELEASE_VERSION does not match app versionName $app_version_name."
-            echo "Update android-tv/app/build.gradle and the workflow input together."
-            exit 1
-          fi
-
-          tag_ref="refs/tags/v$RELEASE_VERSION"
-          if git ls-remote --exit-code --tags "https://github.com/$GITHUB_REPOSITORY.git" "$tag_ref" >/dev/null 2>&1; then
-            echo "::error::Release tag v$RELEASE_VERSION already exists; refusing to overwrite it."
-            exit 1
-          fi
-
-          echo "Validated release v$RELEASE_VERSION (versionCode $app_version_code)."
 
       - uses: actions/setup-java@v4
         with:
@@ -65,6 +28,62 @@ jobs:
         with:
           packages: platforms;android-34 build-tools;34.0.0
 
+      - name: Calculate next release version
+        id: version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main ]]
+
+          latest_json="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName,assets)"
+          latest_tag="$(jq -r '.tagName' <<< "$latest_json")"
+          if [[ ! "$latest_tag" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error::Latest release tag is not in vX.Y.Z format: $latest_tag"
+            exit 1
+          fi
+
+          major="${BASH_REMATCH[1]}"
+          minor="${BASH_REMATCH[2]}"
+          patch="${BASH_REMATCH[3]}"
+          next_patch=$((10#$patch + 1))
+          release_version="$major.$minor.$next_patch"
+          release_tag="v$release_version"
+
+          latest_apk_name="QuayPhim-TV-$latest_tag.apk"
+          if ! jq -e --arg name "$latest_apk_name" '.assets[] | select(.name == $name)' <<< "$latest_json" >/dev/null; then
+            echo "::error::Latest release is missing $latest_apk_name; cannot safely determine versionCode."
+            exit 1
+          fi
+
+          mkdir -p "$RUNNER_TEMP/latest-release"
+          gh release download "$latest_tag" --repo "$GITHUB_REPOSITORY" \
+            --pattern "$latest_apk_name" --dir "$RUNNER_TEMP/latest-release"
+          latest_apk="$RUNNER_TEMP/latest-release/$latest_apk_name"
+          latest_code="$("$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$latest_apk" | \
+            sed -nE "s/.*versionCode='([0-9]+)'.*/\\1/p" | head -n1)"
+          if [[ ! "$latest_code" =~ ^[0-9]+$ ]]; then
+            echo "::error::Could not read versionCode from the latest released APK."
+            exit 1
+          fi
+          next_code=$((latest_code + 1))
+
+          if gh release view "$release_tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release $release_tag already exists; refusing to overwrite it."
+            exit 1
+          fi
+
+          sed -i -E \
+            -e "s/^([[:space:]]*versionCode[[:space:]]+)[0-9]+/\\1$next_code/" \
+            -e "s/^([[:space:]]*versionName[[:space:]]+)'[^']+'/\\1'$release_version'/" \
+            android-tv/app/build.gradle
+
+          echo "version=$release_version" >> "$GITHUB_OUTPUT"
+          echo "code=$next_code" >> "$GITHUB_OUTPUT"
+          echo "release_tag=$release_tag" >> "$GITHUB_OUTPUT"
+          echo "Prepared $release_tag (versionCode $next_code) from latest successful release $latest_tag."
+
       - name: Build and verify signed APK
         working-directory: android-tv
         shell: bash
@@ -73,6 +92,8 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_VERSION_CODE: ${{ steps.version.outputs.code }}
         run: |
           set -euo pipefail
           test -n "$SIGNING_KEYSTORE_BASE64"
@@ -85,9 +106,6 @@ jobs:
           printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 --decode > "$SIGNING_STORE_FILE"
           unset SIGNING_KEYSTORE_BASE64
 
-          expected_version_code="$(sed -nE "s/^[[:space:]]*versionCode[[:space:]]+([0-9]+).*/\1/p" app/build.gradle | head -n1)"
-          test -n "$expected_version_code"
-
           bash ./gradlew :app:assembleRelease --no-daemon --console=plain
           apk="$RUNNER_TEMP/QuayPhim-TV-v$RELEASE_VERSION.apk"
           cp app/build/outputs/apk/release/app-release.apk "$apk"
@@ -97,16 +115,16 @@ jobs:
           metadata="$("$sdk_tools/aapt" dump badging "$apk")"
           grep -F "name='com.cleanyourtv.stream'" <<< "$metadata" >/dev/null
           grep -F "versionName='$RELEASE_VERSION'" <<< "$metadata" >/dev/null
-          grep -F "versionCode='$expected_version_code'" <<< "$metadata" >/dev/null
+          grep -F "versionCode='$RELEASE_VERSION_CODE'" <<< "$metadata" >/dev/null
           certificate="$("$sdk_tools/apksigner" verify --print-certs "$apk")"
           grep -F 'Signer #1 certificate SHA-256 digest: 50c0df16059752fbf312dc0a051209004e27233da05d0e85b96a323133f8b8dc' <<< "$certificate" >/dev/null
 
       - name: Upload versioned APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: QuayPhim-TV-v${{ inputs.version }}
+          name: QuayPhim-TV-v${{ steps.version.outputs.version }}
           path: |
-            ${{ runner.temp }}/QuayPhim-TV-v${{ inputs.version }}.apk
+            ${{ runner.temp }}/QuayPhim-TV-v${{ steps.version.outputs.version }}.apk
             ${{ runner.temp }}/QuayPhim-TV.apk
           if-no-files-found: error
           retention-days: 30
@@ -114,8 +132,10 @@ jobs:
       - name: Publish GitHub Release with versioned APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
         shell: bash
         run: |
+          set -euo pipefail
           gh release create "v$RELEASE_VERSION" \
             "$RUNNER_TEMP/QuayPhim-TV-v$RELEASE_VERSION.apk" \
             "$RUNNER_TEMP/QuayPhim-TV.apk" \
