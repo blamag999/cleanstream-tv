@@ -450,7 +450,7 @@ public final class PlayerActivity extends Activity {
                 transport.setLayoutParams(transportParams);
                 group.addView(transport);
             }
-            liveChannelButton = createIconButton(group, android.R.drawable.ic_menu_view,
+            liveChannelButton = createIconButton(group, R.drawable.ic_select_content,
                     R.string.live_channels, this::showLiveChannels);
             liveChannelButton.setVisibility(liveChannels.isEmpty() ? View.GONE : View.VISIBLE);
         } else {
@@ -462,12 +462,12 @@ public final class PlayerActivity extends Activity {
             group.addView(divider, dividerParams);
 
             if (episodic || episodes.size() > 1) {
-                createIconButton(group, android.R.drawable.ic_menu_agenda,
+                createIconButton(group, R.drawable.ic_select_content,
                         R.string.choose_episode, () -> showEpisodes(false));
             }
             if (episodeIndex >= 0 && episodeIndex < episodes.size()
                     && episodes.get(episodeIndex).size() > 1) {
-                createIconButton(group, android.R.drawable.ic_menu_set_as,
+                createIconButton(group, R.drawable.ic_select_source,
                         R.string.choose_stream, this::showServers);
             }
             createIconButton(group, android.R.drawable.ic_menu_preferences,
