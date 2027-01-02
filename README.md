@@ -23,5 +23,5 @@
 ## Phát triển và phát hành
 - Không dùng GitHub Actions để verify/test; workflow chỉ build/release khi người dùng yêu cầu.
 - Workflow đọc versionName/versionCode từ APK của release mới nhất, tăng đúng một patch và một code.
-- Gradle mặc định dùng stable hiện tại; không chuẩn bị trước version kế tiếp.
+- Gradle resolve RELEASE_VERSION_CODE và RELEASE_VERSION thành biến trung gian trước khối Android DSL; build local mặc định dùng stable hiện tại.
 - README dưới 100 dòng; HANDOFF tối đa 80 dòng.
