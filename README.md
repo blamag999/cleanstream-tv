@@ -8,7 +8,7 @@
 
 ## Android TV
 - Duyệt danh mục phim/TV, tìm kiếm, lịch sử xem và tiếp tục phát.
-- Lưới phim dùng 5 poster mỗi hàng; poster được cắt gọn trong khung bo góc để không tràn lên tên phim, cỡ chữ thu gọn phía dưới (13sp / 12sp trên màn nhỏ) và giữ ổn định 2 dòng có `...` khi focus.
+- Lưới phim và danh sách kênh TV ở màn hình chính đều dùng 5 ô mỗi hàng; poster/logo được cắt gọn trong khung bo góc để không tràn lên tên, cỡ chữ thu gọn phía dưới (13sp / 12sp trên màn nhỏ) và giữ ổn định 2 dòng có `...` khi focus.
 - Ảnh poster và logo được giảm kích thước khi decode, lưu cache RAM/ổ đĩa (LRU), ưu tiên tải LIFO và chống mất ảnh khi cuộn lên/xuống.
 - Điều hướng D-pad UP/DOWN trong lưới phim ưu tiên đúng poster cùng cột ở hàng liền kề.
 - Player Media3/ExoPlayer hỗ trợ phim, tập phim, nhiều luồng và điều khiển D-pad.
