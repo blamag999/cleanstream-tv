@@ -5,6 +5,7 @@
 - PR #12 (sửa Gradle release version DSL) vẫn là thay đổi riêng, chưa merge.
 - Nhánh hiện tại: `ui/five-posters-two-visible-rows`.
 - Thay đổi: lưới phim và kết quả tìm kiếm đặt 5 poster mỗi hàng.
+- Điều hướng UP/DOWN được ưu tiên theo vị trí cùng cột ở hàng kế tiếp/trước đó, thay vì để focus search chọn theo hình học.
 - Chiều cao poster phim được giới hạn theo chiều cao viewport dự kiến để cân đối và hướng tới hiển thị 2 hàng.
 - Lưới TV/IPTV giữ số cột thích ứng riêng; lịch sử xem không đổi.
 - Đã cập nhật kiểm thử đơn vị cho số cột và chiều cao poster.
