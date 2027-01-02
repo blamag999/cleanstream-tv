@@ -20,6 +20,11 @@ final class TvMenu {
 
     static Dialog show(Activity activity, int title, CharSequence[] options, int selected,
                        IntConsumer onSelect) {
+        return show(activity, title, options, selected, Math.max(0, selected), onSelect);
+    }
+
+    static Dialog show(Activity activity, int title, CharSequence[] options, int selected,
+                       int focusIndex, IntConsumer onSelect) {
         if (options.length == 0) return null;
         Dialog dialog = new Dialog(activity);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -43,7 +48,9 @@ final class TvMenu {
         panel.addView(heading);
 
         View initial = null;
-        int focusIndex = Math.max(0, selected);
+        int targetFocus = (focusIndex >= 0 && focusIndex < options.length)
+                ? focusIndex
+                : Math.max(0, Math.min(selected, options.length - 1));
         for (int i = 0; i < options.length; i++) {
             int index = i;
             TextView row = new TextView(activity, null, 0, R.style.TvMenuRow);
@@ -63,7 +70,7 @@ final class TvMenu {
                 dialog.dismiss();
                 onSelect.accept(index);
             });
-            if (i == focusIndex) initial = row;
+            if (i == targetFocus) initial = row;
         }
         dialog.setContentView(scroll);
         Window window = dialog.getWindow();

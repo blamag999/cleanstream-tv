@@ -137,4 +137,16 @@
     <string name="search_leave_confirm_title">Quay về thanh bên?</string>
     <string name="search_leave_to_sidebar">Về thanh bên (giữ từ khóa và kết quả)</string>
     <string name="search_stay_in_field">Ở lại ô tìm kiếm</string>
+    <string name="check_app_update_with_version">Kiểm tra cập nhật (%1$s)</string>
+    <string name="playback_audio">Âm thanh</string>
+    <string name="subtitle_choose_track">Chọn phụ đề</string>
+    <string name="subtitle_size_title">Cỡ chữ phụ đề</string>
+    <string name="subtitle_size_item">Cỡ chữ phụ đề · %1$s</string>
+    <string name="subtitle_size_system">Mặc định hệ thống</string>
+    <string name="subtitle_size_small">Nhỏ (75%)</string>
+    <string name="subtitle_size_medium">Vừa (100%)</string>
+    <string name="subtitle_size_large">Lớn (125%)</string>
+    <string name="subtitle_size_xlarge">Rất lớn (150%)</string>
+    <string name="subtitle_size_xxlarge">Cực lớn (175%)</string>
+    <string name="playback_speed_item">Tốc độ phát · %1$s</string>
 </resources>

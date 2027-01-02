@@ -76,7 +76,8 @@ final class EpisodeGridDialog {
         LinearLayout panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(activity, 18), dp(activity, 16), dp(activity, 18), dp(activity, 16));
-        panel.setBackgroundResource(R.drawable.menu_surface);
+        panel.setBackgroundResource(R.drawable.episode_glass_surface);
+        panel.setClipToOutline(true);
 
         TextView heading = new TextView(activity);
         heading.setText(R.string.choose_episode);
@@ -101,7 +102,7 @@ final class EpisodeGridDialog {
         jumpInput.setHintTextColor(pillText);
         jumpInput.setSelectAllOnFocus(true);
         jumpInput.setPadding(dp(activity, 14), 0, dp(activity, 14), 0);
-        jumpInput.setBackgroundResource(R.drawable.pill_bg);
+        jumpInput.setBackgroundResource(R.drawable.episode_tile_bg);
         LinearLayout.LayoutParams inputParams = new LinearLayout.LayoutParams(0, dp(activity, 48), 1f);
         jumpRow.addView(jumpInput, inputParams);
 
@@ -115,7 +116,7 @@ final class EpisodeGridDialog {
         jumpButton.setFocusable(true);
         jumpButton.setFocusableInTouchMode(true);
         jumpButton.setClickable(true);
-        jumpButton.setBackgroundResource(R.drawable.pill_bg);
+        jumpButton.setBackgroundResource(R.drawable.episode_tile_bg);
         LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(dp(activity, 112), dp(activity, 48));
         buttonParams.leftMargin = dp(activity, 8);
         jumpRow.addView(jumpButton, buttonParams);
@@ -215,7 +216,15 @@ final class EpisodeGridDialog {
         Window window = dialog.getWindow();
         if (window != null) {
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            window.setDimAmount(0.68f);
+            window.setDimAmount(0.35f);
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                try {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
+                    window.setBackgroundBlurRadius(dp(activity, 20));
+                } catch (RuntimeException ignored) {
+                    // Fall back to translucent glass surface when window blur is unavailable.
+                }
+            }
             window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         }
         dialog.show();
@@ -295,7 +304,7 @@ final class EpisodeGridDialog {
             tile.setSingleLine(true);
             tile.setEllipsize(TextUtils.TruncateAt.END);
             tile.setTextSize(14);
-            tile.setBackgroundResource(R.drawable.pill_bg);
+            tile.setBackgroundResource(R.drawable.episode_tile_bg);
             tile.setTextColor(pillText);
             tile.setFocusable(true);
             tile.setFocusableInTouchMode(true);

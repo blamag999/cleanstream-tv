@@ -89,6 +89,7 @@ public final class MainActivity extends Activity {
 
     private View mainRoot;
     private View sidebarScroll;
+    private View sidebarCategoryScroll;
     private View contentColumn;
     private View btnConfig;
     private TextView homeVersion;
@@ -144,12 +145,14 @@ public final class MainActivity extends Activity {
 
         mainRoot = findViewById(R.id.mainRoot);
         sidebarScroll = findViewById(R.id.sidebarScroll);
+        sidebarCategoryScroll = findViewById(R.id.sidebarCategoryScroll);
         contentColumn = findViewById(R.id.contentColumn);
         btnConfig = findViewById(R.id.btnConfig);
         homeVersion = findViewById(R.id.homeVersion);
         updateHomeVersion();
         sidebar = findViewById(R.id.categorySidebar);
         grid = findViewById(R.id.grid);
+        wireSidebarFocusOrder();
 
         applyResponsiveLayout();
 
@@ -214,7 +217,7 @@ public final class MainActivity extends Activity {
                 if (dy > 0) grid.post(MainActivity.this::maybeLoadNextPage);
             }
         });
-        btnConfig.setOnClickListener(v -> showSettings());
+        btnConfig.setOnClickListener(v -> showSettings(0));
         reloadSources();
     }
 
@@ -251,6 +254,25 @@ public final class MainActivity extends Activity {
             });
         }
         updateSidebarSelection();
+        wireSidebarFocusOrder();
+    }
+
+    private void wireSidebarFocusOrder() {
+        if (btnConfig == null || sidebar == null) return;
+        btnConfig.setNextFocusUpId(R.id.btnConfig);
+        btnConfig.setNextFocusLeftId(R.id.btnConfig);
+        int count = sidebar.getChildCount();
+        if (count == 0) {
+            btnConfig.setNextFocusDownId(R.id.btnConfig);
+            return;
+        }
+        btnConfig.setNextFocusDownId(sidebar.getChildAt(0).getId());
+        for (int i = 0; i < count; i++) {
+            View child = sidebar.getChildAt(i);
+            child.setNextFocusLeftId(child.getId());
+            child.setNextFocusUpId(i == 0 ? R.id.btnConfig : sidebar.getChildAt(i - 1).getId());
+            child.setNextFocusDownId(i == count - 1 ? child.getId() : sidebar.getChildAt(i + 1).getId());
+        }
     }
 
     private void addSidebarRow(String label, Runnable action) {
@@ -317,11 +339,14 @@ public final class MainActivity extends Activity {
 
     private boolean focusActiveSidebarRow() {
         View row = activeSidebarRow();
-        return row != null && row.requestFocus();
+        if (row != null) return row.requestFocus();
+        return btnConfig != null && btnConfig.requestFocus();
     }
 
     private boolean focusRememberedSidebarRow() {
-        if (sidebar.getChildCount() == 0) return false;
+        if (sidebar.getChildCount() == 0) {
+            return btnConfig != null && btnConfig.requestFocus();
+        }
         int index = lastSidebarFocusIndex;
         if (index < 0 || index >= sidebar.getChildCount()) {
             View active = activeSidebarRow();
@@ -827,7 +852,7 @@ public final class MainActivity extends Activity {
             if (!isFinishing() && !isDestroyed()
                     && statePanel.getVisibility() == View.VISIBLE
                     && btnStateAction.getVisibility() == View.VISIBLE
-                    && !sidebar.hasFocus() && !searchField.hasFocus()) {
+                    && !sidebarScroll.hasFocus() && !searchField.hasFocus()) {
                 btnStateAction.requestFocus();
             }
         });
@@ -905,78 +930,87 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void updateHomeVersion() {
+    private String installedVersionLabel() {
         try {
             android.content.pm.PackageInfo info =
                     getPackageManager().getPackageInfo(getPackageName(), 0);
-            String versionName = info.versionName == null ? "—" : info.versionName;
-            homeVersion.setText("v" + versionName);
+            String versionName = info.versionName == null ? "" : info.versionName.trim();
+            return versionName.isEmpty() ? "" : "v" + versionName;
         } catch (Exception ignored) {
-            homeVersion.setText("");
+            return "";
         }
     }
 
-    private void showSettings() {
+    private void updateHomeVersion() {
+        homeVersion.setText(installedVersionLabel());
+    }
+
+    private void showSettings(int focusIndex) {
+        String version = installedVersionLabel();
+        String updateLabel = version.isEmpty()
+                ? getString(R.string.check_app_update)
+                : getString(R.string.check_app_update_with_version, version);
         TvMenu.show(this, R.string.btn_config, new CharSequence[] {
                 getString(R.string.movie_sources_settings),
                 getString(R.string.btn_refresh),
                 getString(R.string.sources_url_title),
-                getString(R.string.check_app_update),
-                getString(R.string.app_version_info),
+                updateLabel,
                 getString(R.string.playback_error_log)
-        }, -1, choice -> {
+        }, -1, focusIndex, choice -> {
             switch (choice) {
-                case 0: showMovieSourceVisibility(); break;
+                case 0: showMovieSourceVisibility(0); break;
                 case 1: reloadSources(); break;
-                case 2: showSourcesUrlDialog(); break;
+                case 2: showSourcesUrlDialog(2); break;
                 case 3: AppUpdate.check(this); break;
-                case 4: showInstalledVersion(); break;
-                case 5: showPlaybackLogs(); break;
+                case 4: showPlaybackLogs(4); break;
             }
         });
     }
 
-    private void showPlaybackLogs() {
+    private void showPlaybackLogs(int returnIndex) {
+        boolean[] returned = {false};
+        Runnable back = () -> {
+            if (!returned[0] && !isFinishing() && !isDestroyed()) {
+                returned[0] = true;
+                showSettings(returnIndex);
+            }
+        };
         List<String> entries = PlaybackErrorLog.formattedEntries(this);
         if (entries.isEmpty()) {
             new AlertDialog.Builder(this)
                     .setTitle(R.string.playback_error_log)
                     .setMessage(R.string.playback_error_log_empty)
-                    .setPositiveButton(android.R.string.ok, null)
+                    .setPositiveButton(android.R.string.ok, (d, w) -> back.run())
+                    .setOnCancelListener(d -> back.run())
                     .show();
             return;
         }
         CharSequence[] labels = entries.toArray(new CharSequence[0]);
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.playback_error_log_count, entries.size()))
-                .setItems(labels, (dialog, which) -> new AlertDialog.Builder(this)
-                        .setTitle(R.string.playback_error_log_detail)
-                        .setMessage(entries.get(which))
-                        .setPositiveButton(android.R.string.ok, null)
-                        .show())
+                .setItems(labels, (dialog, which) -> {
+                    boolean[] detailReturned = {false};
+                    Runnable reopenLogs = () -> {
+                        if (!detailReturned[0] && !isFinishing() && !isDestroyed()) {
+                            detailReturned[0] = true;
+                            showPlaybackLogs(returnIndex);
+                        }
+                    };
+                    new AlertDialog.Builder(this)
+                            .setTitle(R.string.playback_error_log_detail)
+                            .setMessage(entries.get(which))
+                            .setPositiveButton(android.R.string.ok, (d, w) -> reopenLogs.run())
+                            .setOnCancelListener(d -> reopenLogs.run())
+                            .show();
+                })
                 .setNeutralButton(R.string.playback_error_log_clear, (dialog, which) -> {
                     PlaybackErrorLog.clear(this);
                     Toast.makeText(this, R.string.playback_error_log_cleared, Toast.LENGTH_SHORT).show();
+                    back.run();
                 })
-                .setNegativeButton(R.string.cancel, null)
+                .setNegativeButton(R.string.cancel, (d, w) -> back.run())
+                .setOnCancelListener(d -> back.run())
                 .show();
-    }
-
-    private void showInstalledVersion() {
-        try {
-            android.content.pm.PackageInfo info =
-                    getPackageManager().getPackageInfo(getPackageName(), 0);
-            String versionName = info.versionName == null ? "—" : info.versionName;
-            long versionCode = android.os.Build.VERSION.SDK_INT >= 28
-                    ? info.getLongVersionCode() : info.versionCode;
-            new AlertDialog.Builder(this)
-                    .setTitle(R.string.app_version_info)
-                    .setMessage(getString(R.string.app_version_details, versionName, versionCode))
-                    .setPositiveButton(android.R.string.ok, null)
-                    .show();
-        } catch (Exception error) {
-            Toast.makeText(this, R.string.app_version_read_failed, Toast.LENGTH_SHORT).show();
-        }
     }
 
     private List<SourceConfig.Source> visibleSidebarSources() {
@@ -987,13 +1021,21 @@ public final class MainActivity extends Activity {
         return visible;
     }
 
-    private void showMovieSourceVisibility() {
+    private void showMovieSourceVisibility(int returnIndex) {
+        boolean[] returned = {false};
+        Runnable back = () -> {
+            if (!returned[0] && !isFinishing() && !isDestroyed()) {
+                returned[0] = true;
+                showSettings(returnIndex);
+            }
+        };
         List<SourceConfig.Source> movieSources = new ArrayList<>();
         for (SourceConfig.Source source : sources) {
             if ("json_api".equals(source.type)) movieSources.add(source);
         }
         if (movieSources.isEmpty()) {
             Toast.makeText(this, R.string.no_movie_sources, Toast.LENGTH_SHORT).show();
+            back.run();
             return;
         }
         CharSequence[] labels = new CharSequence[movieSources.size()];
@@ -1011,7 +1053,8 @@ public final class MainActivity extends Activity {
                     if (visible) changes.remove(id);
                     else changes.add(id);
                 })
-                .setNegativeButton(R.string.cancel, null)
+                .setNegativeButton(R.string.cancel, (d, w) -> back.run())
+                .setOnCancelListener(d -> back.run())
                 .setPositiveButton(R.string.save, (dialog, which) -> {
                     if (changes.equals(hiddenMovieSources)) return;
                     hiddenMovieSources = changes;
@@ -1190,47 +1233,27 @@ public final class MainActivity extends Activity {
                 }
             }
 
-            if (focused != null && focused.getParent() == sidebar) {
-                int index = sidebar.indexOfChild(focused);
-                if (code == KeyEvent.KEYCODE_DPAD_UP) {
-                    if (index > 0) {
-                        sidebar.getChildAt(index - 1).requestFocus();
-                    } else if (index == 0) {
-                        btnConfig.requestFocus();
-                    }
-                    return true;
-                }
-                if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    if (index >= 0 && index < sidebar.getChildCount() - 1) {
-                        sidebar.getChildAt(index + 1).requestFocus();
-                    }
-                    return true;
-                }
-                if (code == KeyEvent.KEYCODE_DPAD_LEFT) {
-                    return true;
-                }
-                if (code == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                    if (!focusRememberedGridItem()) focusPrimaryContentTarget();
-                    return true;
-                }
-            }
-
-            if (focused == btnConfig) {
-                if (code == KeyEvent.KEYCODE_DPAD_LEFT) {
-                    if (searchField.getVisibility() == View.VISIBLE && searchField.isEnabled()) {
+            TvUiPolicy.GridDirection dir = dpadDirection(code);
+            int sidebarSlot = focused == btnConfig
+                    ? 0
+                    : (focused != null && focused.getParent() == sidebar ? sidebar.indexOfChild(focused) + 1 : -1);
+            if (sidebarSlot >= 0 && dir != null) {
+                int nextSlot = TvUiPolicy.nextSidebarSlot(sidebarSlot, sidebar.getChildCount(), dir);
+                if (nextSlot == TvUiPolicy.SIDEBAR_EXIT_RIGHT) {
+                    if (focused == btnConfig && searchField.getVisibility() == View.VISIBLE && searchField.isEnabled()) {
                         focusSearchInput(false);
-                    } else {
-                        focusActiveSidebarRow();
+                    } else if (!focusRememberedGridItem()) {
+                        focusPrimaryContentTarget();
                     }
-                    return true;
+                } else if (nextSlot == 0) {
+                    btnConfig.requestFocus();
+                } else {
+                    if (sidebarSlot == 0 && nextSlot == 1 && sidebarCategoryScroll != null) {
+                        sidebarCategoryScroll.scrollTo(0, 0);
+                    }
+                    sidebar.getChildAt(nextSlot - 1).requestFocus();
                 }
-                if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    focusFromConfigDown();
-                    return true;
-                }
-                if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                    return true;
-                }
+                return true;
             }
 
             if (focused == searchField) {
@@ -1258,7 +1281,6 @@ public final class MainActivity extends Activity {
                 }
                 if (code == KeyEvent.KEYCODE_DPAD_UP) {
                     hideSoftKeyboard();
-                    btnConfig.requestFocus();
                     return true;
                 }
             }
@@ -1268,11 +1290,7 @@ public final class MainActivity extends Activity {
                     focusSearchInput(false);
                     return true;
                 }
-                if (code == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                    return true;
-                }
-                if (code == KeyEvent.KEYCODE_DPAD_UP) {
-                    btnConfig.requestFocus();
+                if (code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_UP) {
                     return true;
                 }
                 if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
@@ -1293,8 +1311,6 @@ public final class MainActivity extends Activity {
                         focusSearchInput(false);
                     } else if (watchUndoAction.getVisibility() == View.VISIBLE) {
                         watchUndoAction.requestFocus();
-                    } else {
-                        btnConfig.requestFocus();
                     }
                     return true;
                 }
@@ -1322,17 +1338,13 @@ public final class MainActivity extends Activity {
                     focusActiveSidebarRow();
                     return true;
                 }
-                if (code == KeyEvent.KEYCODE_DPAD_UP) {
-                    btnConfig.requestFocus();
+                if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
                     return true;
                 }
                 if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
                     if (!focusFirstVisibleGridItem() && btnStateAction.getVisibility() == View.VISIBLE) {
                         btnStateAction.requestFocus();
                     }
-                    return true;
-                }
-                if (code == KeyEvent.KEYCODE_DPAD_RIGHT) {
                     return true;
                 }
             }
@@ -1352,8 +1364,6 @@ public final class MainActivity extends Activity {
                                 watchUndoAction.requestFocus();
                             } else if (searchField.getVisibility() == View.VISIBLE && searchField.isEnabled()) {
                                 focusSearchInput(false);
-                            } else {
-                                btnConfig.requestFocus();
                             }
                             return true;
                         }
@@ -1376,11 +1386,21 @@ public final class MainActivity extends Activity {
         return super.dispatchKeyEvent(event);
     }
 
+    private static TvUiPolicy.GridDirection dpadDirection(int keyCode) {
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_DPAD_LEFT: return TvUiPolicy.GridDirection.LEFT;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return TvUiPolicy.GridDirection.RIGHT;
+            case KeyEvent.KEYCODE_DPAD_UP: return TvUiPolicy.GridDirection.UP;
+            case KeyEvent.KEYCODE_DPAD_DOWN: return TvUiPolicy.GridDirection.DOWN;
+            default: return null;
+        }
+    }
+
     @SuppressWarnings("deprecation")
     @Override
     public void onBackPressed() {
         View focused = getCurrentFocus();
-        TvUiPolicy.FocusArea area = focused != null && focused.getParent() == sidebar
+        TvUiPolicy.FocusArea area = focused == btnConfig || (focused != null && focused.getParent() == sidebar)
                 ? TvUiPolicy.FocusArea.SIDEBAR
                 : (focused == searchField
                 ? TvUiPolicy.FocusArea.SEARCH_FIELD
@@ -1452,19 +1472,7 @@ public final class MainActivity extends Activity {
         }
         if (watchUndoAction.getVisibility() == View.VISIBLE && watchUndoAction.requestFocus()) return true;
         if (btnInlineRetry.getVisibility() == View.VISIBLE && btnInlineRetry.requestFocus()) return true;
-        return btnConfig.requestFocus();
-    }
-
-    private void focusFromConfigDown() {
-        if (searchField.getVisibility() == View.VISIBLE && searchField.isEnabled()) {
-            focusSearchInput(false);
-            return;
-        }
-        if (watchUndoAction.getVisibility() == View.VISIBLE && watchUndoAction.requestFocus()) return;
-        if (focusFirstVisibleGridItem()) return;
-        if (btnStateAction.getVisibility() == View.VISIBLE && btnStateAction.requestFocus()) return;
-        if (btnInlineRetry.getVisibility() == View.VISIBLE && btnInlineRetry.requestFocus()) return;
-        focusActiveSidebarRow();
+        return false;
     }
 
     private boolean focusFirstVisibleGridItem() {
@@ -1682,7 +1690,14 @@ public final class MainActivity extends Activity {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
-    private void showSourcesUrlDialog() {
+    private void showSourcesUrlDialog(int returnIndex) {
+        boolean[] returned = {false};
+        Runnable back = () -> {
+            if (!returned[0] && !isFinishing() && !isDestroyed()) {
+                returned[0] = true;
+                showSettings(returnIndex);
+            }
+        };
         EditText input = new EditText(this);
         input.setSingleLine(true);
         input.setText(SourceConfig.getSourcesUrl(this));
@@ -1695,7 +1710,8 @@ public final class MainActivity extends Activity {
                     Toast.makeText(this, R.string.saved_reloading, Toast.LENGTH_SHORT).show();
                     reloadSources();
                 })
-                .setNegativeButton(R.string.cancel, null)
+                .setNegativeButton(R.string.cancel, (d, w) -> back.run())
+                .setOnCancelListener(d -> back.run())
                 .show();
     }
 

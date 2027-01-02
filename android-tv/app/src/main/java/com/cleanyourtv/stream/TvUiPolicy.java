@@ -30,7 +30,59 @@ final class TvUiPolicy {
         DOWN
     }
 
+    static final int SIDEBAR_EXIT_RIGHT = -1;
+    static final int SUBTITLE_PRESET_SYSTEM = 0;
+    static final float[] SUBTITLE_SCALES = {0f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f};
+    static final float[] PLAYBACK_SPEEDS = {0.75f, 1.0f, 1.25f, 1.5f, 2.0f};
+
     private TvUiPolicy() {}
+
+    static int nextSidebarSlot(int currentSlot, int categoryCount, GridDirection direction) {
+        int count = Math.max(0, categoryCount);
+        int slot = Math.max(0, Math.min(currentSlot, count));
+        if (direction == null) return slot;
+        switch (direction) {
+            case UP:
+                return Math.max(0, slot - 1);
+            case DOWN:
+                return Math.min(count, slot + 1);
+            case LEFT:
+                return slot;
+            case RIGHT:
+                return SIDEBAR_EXIT_RIGHT;
+            default:
+                return slot;
+        }
+    }
+
+    static int normalizeSubtitlePreset(int preset) {
+        return preset < 0 || preset >= SUBTITLE_SCALES.length ? SUBTITLE_PRESET_SYSTEM : preset;
+    }
+
+    static float subtitleScaleForPreset(int preset) {
+        return SUBTITLE_SCALES[normalizeSubtitlePreset(preset)];
+    }
+
+    static boolean usesCustomSubtitleSize(int preset) {
+        return subtitleScaleForPreset(preset) > 0f;
+    }
+
+    static float subtitleTextFraction(int preset, float defaultFraction) {
+        return usesCustomSubtitleSize(preset)
+                ? defaultFraction * subtitleScaleForPreset(preset)
+                : defaultFraction;
+    }
+
+    static String formatSpeed(float speed) {
+        if (Math.abs(speed - Math.round(speed)) < 0.001f) {
+            return Math.round(speed) + "×";
+        }
+        String text = String.valueOf(speed);
+        while (text.contains(".") && (text.endsWith("0") || text.endsWith("."))) {
+            text = text.substring(0, text.length() - 1);
+        }
+        return text + "×";
+    }
 
     static BackAction resolveBackAction(boolean globalSearch, FocusArea area, boolean hasSearchInput) {
         if (area == FocusArea.SIDEBAR) return BackAction.SYSTEM_EXIT;
