@@ -89,6 +89,8 @@
     <string name="skip_end_invalid">Mốc kết thúc phải sau mốc bắt đầu.</string>
     <string name="skip_range_label">%1$s – %2$s</string>
     <string name="choose_episode">Chọn tập</string>
+    <string name="episode_jump_hint">Nhập số tập</string>
+    <string name="episode_jump_action">Đến tập</string>
     <string name="episode_resume_at">%1$s · Xem tiếp %2$s</string>
     <string name="playback_paused">Đang tạm dừng</string>
     <string name="playback_failed">Không phát được nội dung</string>
