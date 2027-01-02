@@ -23,6 +23,13 @@ final class TvUiPolicy {
         SEARCH_IDLE
     }
 
+    enum GridDirection {
+        LEFT,
+        RIGHT,
+        UP,
+        DOWN
+    }
+
     private TvUiPolicy() {}
 
     static BackAction resolveBackAction(boolean globalSearch, FocusArea area, boolean hasSearchInput) {
@@ -45,5 +52,27 @@ final class TvUiPolicy {
         if (loading) return ContentState.LOADING;
         if (failed) return ContentState.NETWORK_ERROR;
         return ContentState.EMPTY;
+    }
+
+    static int nextBoundedGridIndex(int current, int itemCount, int columns, GridDirection direction) {
+        if (itemCount <= 0) return -1;
+        int cols = Math.max(1, columns);
+        int index = Math.max(0, Math.min(current, itemCount - 1));
+        if (direction == null) return index;
+        switch (direction) {
+            case LEFT:
+                return (index % cols) > 0 ? index - 1 : index;
+            case RIGHT:
+                return ((index % cols) < cols - 1) && (index + 1 < itemCount) ? index + 1 : index;
+            case UP:
+                return index >= cols ? index - cols : index;
+            case DOWN:
+                int row = index / cols;
+                int lastRow = (itemCount - 1) / cols;
+                if (row >= lastRow) return index;
+                return Math.min(itemCount - 1, index + cols);
+            default:
+                return index;
+        }
     }
 }

@@ -7,8 +7,10 @@
 - Sửa tràn poster và chữ thẻ phim 5 cột: bật `clipChildren`/`clipToPadding` trên `item_media`, `cropToPadding` trên poster, gọi `setClipToOutline(true)` từ API 26+, giảm `paddingTop` lưới từ `18dp` xuống `10dp`, chỉnh chữ gọn `13sp`/`12sp` (`start|top`, giữ `includeFontPadding`) và giữ 2 dòng `ellipsize="end"` khi focus thẻ lưới (thanh **Đang chọn** vẫn hiện đầy đủ tên + marquee).
 - Sửa mất poster khi cuộn xuống rồi kéo lên: thêm `ImageCachePolicy` (pure Java) và nâng cấp `ImageLoader` với downsample theo kích thước hiển thị, cache RAM 16–32 MB + cache ổ đĩa LRU (tối đa 240 file / 32 MB), executor LIFO 4 luồng, gộp request trùng (`IN_FLIGHT`), giữ ảnh đang hiển thị khi rebind cùng URL, không để `alpha = 0` trên view tách khỏi cửa sổ, và gọi `ensureLoaded`/`cancel` theo vòng đời `RecyclerView`.
 - Sửa hộp chọn tập phim nhiều tập không bấm chọn được: chuyển `EpisodeGridDialog` từ `GridView` sang `RecyclerView` + `TvGridLayoutManager`, gắn click trực tiếp từng ô (có guard chống bấm đúp), dùng `pill_bg`/`pill_text` tương phản cao khi focus, ẩn bàn phím khi mở dialog, hỗ trợ IME Go/Done/Enter + D-pad xuống từ thanh nhảy tập, và khớp số tập dạng số nguyên (xử lý `05` / `5`).
+- Khóa D-pad trong khung chọn kênh IPTV (`TvUiPolicy.nextBoundedGridIndex` + chặn focus trên `playerView` khi mở drawer): bấm trái/phải/lên/xuống đến mép không thoát ra ngoài, nhấn Back đóng drawer và trả focus về nút Danh sách kênh.
+- Đã tạo mẫu thiết kế HTML (`player_buttons_mockup.html`) cho nút Danh sách kênh/Chọn tập và Nguồn phát chờ người dùng duyệt trước khi sửa icon XML.
 - Đã dọn 7 nhánh phụ trên `origin` có code đã hợp nhất vào `main` (PR #8, #9, #10, #11, #13, #14 và nhánh PR #12 đã thay bằng #14).
 - Stable mới nhất: v1.7.7 / versionCode 19; chưa phát hành release mới từ nhánh này.
 - Kiểm tra local: chạy `./gradlew :app:testDebugUnitTest :app:assembleDebug` (cần kiểm tra giao diện thực tế trên Android TV/emulator trước khi phát hành).
 - Không dùng GitHub Actions để verify/test; workflow chỉ chạy khi người dùng yêu cầu.
-- Bước tiếp theo: duyệt PR #15 (`fix/movie-card-text-and-poster-cache`), kiểm thử trên Android TV thật rồi mới phát hành khi người dùng yêu cầu.
+- Bước tiếp theo: duyệt mẫu nút ở `player_buttons_mockup.html` và PR #15 (`fix/movie-card-text-and-poster-cache`), kiểm thử trên Android TV thật rồi mới phát hành khi người dùng yêu cầu.
