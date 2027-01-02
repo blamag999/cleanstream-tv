@@ -4,10 +4,14 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.util.TypedValue;
 import android.app.Dialog;
 import android.view.KeyEvent;
 import android.view.View;
@@ -527,8 +531,8 @@ public final class PlayerActivity extends Activity {
                 transport.setLayoutParams(transportParams);
                 group.addView(transport);
             }
-            liveChannelButton = createIconButton(group, R.drawable.ic_select_content,
-                    R.string.live_channels, this::showLiveChannels);
+            liveChannelButton = createPillButton(group, R.drawable.ic_select_content,
+                    R.string.player_btn_channels, R.string.live_channels, this::showLiveChannels);
             liveChannelButton.setVisibility(liveChannels.isEmpty() ? View.GONE : View.VISIBLE);
         } else {
             View divider = new View(this);
@@ -539,18 +543,54 @@ public final class PlayerActivity extends Activity {
             group.addView(divider, dividerParams);
 
             if (episodic || episodes.size() > 1) {
-                createIconButton(group, R.drawable.ic_select_content,
-                        R.string.choose_episode, () -> showEpisodes(false));
+                createPillButton(group, R.drawable.ic_select_content,
+                        R.string.player_btn_episodes, R.string.choose_episode, () -> showEpisodes(false));
             }
             if (episodeIndex >= 0 && episodeIndex < episodes.size()
                     && episodes.get(episodeIndex).size() > 1) {
-                createIconButton(group, R.drawable.ic_select_source,
-                        R.string.choose_stream, this::showServers);
+                createPillButton(group, R.drawable.ic_select_source,
+                        R.string.player_btn_source, R.string.choose_stream, this::showServers);
             }
             createIconButton(group, android.R.drawable.ic_menu_preferences,
                     R.string.playback_settings, this::showPlaybackSettings);
         }
         bottomControls.addView(group, groupParams);
+    }
+
+    private View createPillButton(LinearLayout group, int iconRes, int labelRes,
+                                  int descriptionRes, Runnable action) {
+        TextView button = new TextView(this);
+        ColorStateList pillText = getColorStateList(R.color.pill_text);
+        button.setText(labelRes);
+        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        button.setTextColor(pillText);
+        button.setGravity(Gravity.CENTER);
+        button.setSingleLine(true);
+        button.setBackgroundResource(R.drawable.pill_bg);
+        button.setPadding(dp(14), 0, dp(14), 0);
+        Drawable icon = getDrawable(iconRes);
+        if (icon != null) {
+            icon = icon.mutate();
+            int size = dp(20);
+            icon.setBounds(0, 0, size, size);
+            button.setCompoundDrawablesRelative(icon, null, null, null);
+            button.setCompoundDrawablePadding(dp(7));
+            button.setCompoundDrawableTintList(pillText);
+        }
+        button.setContentDescription(getString(descriptionRes));
+        button.setFocusable(true);
+        button.setFocusableInTouchMode(true);
+        button.setClickable(true);
+        button.setOnClickListener(v -> {
+            if (playerDialog == null) action.run();
+        });
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(46));
+        params.leftMargin = dp(4);
+        params.rightMargin = dp(4);
+        group.addView(button, params);
+        return button;
     }
 
     private View createIconButton(LinearLayout group, int icon, int description, Runnable action) {
@@ -561,14 +601,15 @@ public final class PlayerActivity extends Activity {
         button.setBackgroundResource(R.drawable.pill_bg);
         button.setContentDescription(getString(description));
         button.setFocusable(true);
+        button.setFocusableInTouchMode(true);
         button.setClickable(true);
-        button.setColorFilter(android.graphics.Color.WHITE);
+        button.setImageTintList(getColorStateList(R.color.pill_text));
         button.setOnClickListener(v -> {
             if (playerDialog == null) action.run();
         });
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(46), dp(46));
-        params.leftMargin = dp(3);
-        params.rightMargin = dp(3);
+        params.leftMargin = dp(4);
+        params.rightMargin = dp(4);
         group.addView(button, params);
         return button;
     }

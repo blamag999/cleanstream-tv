@@ -17,6 +17,9 @@
     <string name="kkphim_movies">Phim lẻ · KKPhim</string>
     <string name="choose_stream">Chọn nguồn</string>
     <string name="live_channels">Danh sách kênh</string>
+    <string name="player_btn_channels">Kênh</string>
+    <string name="player_btn_episodes">Tập</string>
+    <string name="player_btn_source">Nguồn</string>
     <string name="check_app_update">Kiểm tra cập nhật ứng dụng</string>
     <string name="app_version_info">Phiên bản đang dùng</string>
     <string name="app_version_details">Phiên bản: %1$s\nVersion code: %2$d</string>
