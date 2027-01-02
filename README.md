@@ -9,6 +9,7 @@
 ## Android TV
 - Duyệt danh mục phim/TV, tìm kiếm, lịch sử xem và tiếp tục phát.
 - Lưới phim dùng 5 poster mỗi hàng; chiều cao poster được thu gọn theo chiều cao màn hình để cân đối và hướng tới hiển thị 2 hàng cùng lúc.
+- Điều hướng D-pad UP/DOWN trong lưới phim ưu tiên đúng poster cùng cột ở hàng liền kề, tránh nhảy chéo do khác biệt kích thước thẻ.
 - Player Media3/ExoPlayer hỗ trợ phim, tập phim, nhiều luồng và điều khiển D-pad.
 - VOD: timeline và nhóm điều khiển phát bên trái; nút Chọn tập, Nguồn phát và Cài đặt bên phải.
 - Nút Chọn tập dùng biểu tượng danh sách/phim; nút Danh sách kênh dùng cùng biểu tượng để nhất quán.
