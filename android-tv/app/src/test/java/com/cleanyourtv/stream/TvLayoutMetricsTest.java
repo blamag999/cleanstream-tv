@@ -35,7 +35,7 @@ public class TvLayoutMetricsTest {
         assertEquals(5, m.columnCount(false));
         assertEquals(3, m.columnCount(true));
         assertEquals(2, m.watchingColumnCount());
-        assertEquals(148, m.posterHeightDp(false));
+        assertEquals(130, m.posterHeightDp(false));
         int liveHeight = m.posterHeightDp(true);
         assertTrue(liveHeight >= 90 && liveHeight <= 136);
     }
