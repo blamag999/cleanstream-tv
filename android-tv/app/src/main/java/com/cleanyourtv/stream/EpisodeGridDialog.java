@@ -158,7 +158,7 @@ final class EpisodeGridDialog {
             tile.setPadding(dp(activity, 4), dp(activity, 6), dp(activity, 4), dp(activity, 6));
             tile.setBackgroundResource(R.drawable.menu_row);
             tile.setFocusable(true);
-            tile.setClickable(true);
+            tile.setClickable(false);
             tile.setSelected(position == selected);
             return tile;
         }
