@@ -8,7 +8,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-final class TvGridLayoutManager extends GridLayoutManager {
+class TvGridLayoutManager extends GridLayoutManager {
     private final int verticalMarginPx;
     private final int horizontalMarginPx;
 
