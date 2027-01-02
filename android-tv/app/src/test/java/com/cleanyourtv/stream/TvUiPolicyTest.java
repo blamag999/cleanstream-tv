@@ -77,4 +77,32 @@ public class TvUiPolicyTest {
                 TvUiPolicy.ContentState.EMPTY,
                 TvUiPolicy.resolveContentState(0, true, true, false, false));
     }
+
+    @Test
+    public void nextBoundedGridIndexClampsEdgesAndHandlesPartialLastRow() {
+        // 3 columns, 7 items: [0,1,2], [3,4,5], [6]
+        assertEquals(0, TvUiPolicy.nextBoundedGridIndex(0, 7, 3, TvUiPolicy.GridDirection.LEFT));
+        assertEquals(3, TvUiPolicy.nextBoundedGridIndex(3, 7, 3, TvUiPolicy.GridDirection.LEFT));
+        assertEquals(6, TvUiPolicy.nextBoundedGridIndex(6, 7, 3, TvUiPolicy.GridDirection.LEFT));
+        assertEquals(1, TvUiPolicy.nextBoundedGridIndex(2, 7, 3, TvUiPolicy.GridDirection.LEFT));
+        assertEquals(3, TvUiPolicy.nextBoundedGridIndex(4, 7, 3, TvUiPolicy.GridDirection.LEFT));
+
+        assertEquals(2, TvUiPolicy.nextBoundedGridIndex(2, 7, 3, TvUiPolicy.GridDirection.RIGHT));
+        assertEquals(5, TvUiPolicy.nextBoundedGridIndex(5, 7, 3, TvUiPolicy.GridDirection.RIGHT));
+        assertEquals(6, TvUiPolicy.nextBoundedGridIndex(6, 7, 3, TvUiPolicy.GridDirection.RIGHT));
+        assertEquals(1, TvUiPolicy.nextBoundedGridIndex(0, 7, 3, TvUiPolicy.GridDirection.RIGHT));
+        assertEquals(4, TvUiPolicy.nextBoundedGridIndex(3, 7, 3, TvUiPolicy.GridDirection.RIGHT));
+
+        assertEquals(0, TvUiPolicy.nextBoundedGridIndex(0, 7, 3, TvUiPolicy.GridDirection.UP));
+        assertEquals(2, TvUiPolicy.nextBoundedGridIndex(2, 7, 3, TvUiPolicy.GridDirection.UP));
+        assertEquals(1, TvUiPolicy.nextBoundedGridIndex(4, 7, 3, TvUiPolicy.GridDirection.UP));
+        assertEquals(3, TvUiPolicy.nextBoundedGridIndex(6, 7, 3, TvUiPolicy.GridDirection.UP));
+
+        assertEquals(6, TvUiPolicy.nextBoundedGridIndex(6, 7, 3, TvUiPolicy.GridDirection.DOWN));
+        assertEquals(6, TvUiPolicy.nextBoundedGridIndex(4, 7, 3, TvUiPolicy.GridDirection.DOWN));
+        assertEquals(6, TvUiPolicy.nextBoundedGridIndex(5, 7, 3, TvUiPolicy.GridDirection.DOWN));
+        assertEquals(4, TvUiPolicy.nextBoundedGridIndex(1, 7, 3, TvUiPolicy.GridDirection.DOWN));
+
+        assertEquals(-1, TvUiPolicy.nextBoundedGridIndex(0, 0, 3, TvUiPolicy.GridDirection.RIGHT));
+    }
 }

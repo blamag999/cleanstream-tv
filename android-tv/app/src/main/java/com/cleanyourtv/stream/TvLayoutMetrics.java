@@ -37,9 +37,9 @@ final class TvLayoutMetrics {
     }
 
     int columnCount(boolean live) {
-        // Movie posters use a consistent five-column grid; live tiles retain their
-        // wider adaptive layout because channel logos need more horizontal room.
-        return live ? clamp(gridWidthDp / 176, 2, 5) : 5;
+        // Both home movie and live channel grids use five cards per row.
+        // The in-player live channel drawer manages its own three-column layout.
+        return 5;
     }
 
     int watchingColumnCount() {
@@ -59,6 +59,10 @@ final class TvLayoutMetrics {
         // The title and card padding occupy the remaining vertical space.
         int twoRowPosterBudget = Math.round((approxGridHeight - 140) / 2f);
         return clamp(Math.min(natural, twoRowPosterBudget), 64, 160);
+    }
+
+    int cardTitleTextSizeSp(boolean live) {
+        return compact ? 12 : 13;
     }
 
     private static int clamp(int value, int min, int max) {

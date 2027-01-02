@@ -4,10 +4,14 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.util.TypedValue;
 import android.app.Dialog;
 import android.view.KeyEvent;
 import android.view.View;
@@ -81,6 +85,7 @@ public final class PlayerActivity extends Activity {
     private View liveChannelButton;
     private List<SourceConfig.MediaItem> liveChannels = new ArrayList<>();
     private boolean liveChannelDrawerOpen;
+    private int liveChannelFocusIndex;
     private long savedPosition;
     private boolean playWhenReady = true;
     private boolean playbackReady;
@@ -526,8 +531,8 @@ public final class PlayerActivity extends Activity {
                 transport.setLayoutParams(transportParams);
                 group.addView(transport);
             }
-            liveChannelButton = createIconButton(group, R.drawable.ic_select_content,
-                    R.string.live_channels, this::showLiveChannels);
+            liveChannelButton = createPillButton(group, R.drawable.ic_select_content,
+                    R.string.player_btn_channels, R.string.live_channels, this::showLiveChannels);
             liveChannelButton.setVisibility(liveChannels.isEmpty() ? View.GONE : View.VISIBLE);
         } else {
             View divider = new View(this);
@@ -538,18 +543,54 @@ public final class PlayerActivity extends Activity {
             group.addView(divider, dividerParams);
 
             if (episodic || episodes.size() > 1) {
-                createIconButton(group, R.drawable.ic_select_content,
-                        R.string.choose_episode, () -> showEpisodes(false));
+                createPillButton(group, R.drawable.ic_select_content,
+                        R.string.player_btn_episodes, R.string.choose_episode, () -> showEpisodes(false));
             }
             if (episodeIndex >= 0 && episodeIndex < episodes.size()
                     && episodes.get(episodeIndex).size() > 1) {
-                createIconButton(group, R.drawable.ic_select_source,
-                        R.string.choose_stream, this::showServers);
+                createPillButton(group, R.drawable.ic_select_source,
+                        R.string.player_btn_source, R.string.choose_stream, this::showServers);
             }
             createIconButton(group, android.R.drawable.ic_menu_preferences,
                     R.string.playback_settings, this::showPlaybackSettings);
         }
         bottomControls.addView(group, groupParams);
+    }
+
+    private View createPillButton(LinearLayout group, int iconRes, int labelRes,
+                                  int descriptionRes, Runnable action) {
+        TextView button = new TextView(this);
+        ColorStateList pillText = getColorStateList(R.color.pill_text);
+        button.setText(labelRes);
+        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        button.setTextColor(pillText);
+        button.setGravity(Gravity.CENTER);
+        button.setSingleLine(true);
+        button.setBackgroundResource(R.drawable.pill_bg);
+        button.setPadding(dp(14), 0, dp(14), 0);
+        Drawable icon = getDrawable(iconRes);
+        if (icon != null) {
+            icon = icon.mutate();
+            int size = dp(20);
+            icon.setBounds(0, 0, size, size);
+            button.setCompoundDrawablesRelative(icon, null, null, null);
+            button.setCompoundDrawablePadding(dp(7));
+            button.setCompoundDrawableTintList(pillText);
+        }
+        button.setContentDescription(getString(descriptionRes));
+        button.setFocusable(true);
+        button.setFocusableInTouchMode(true);
+        button.setClickable(true);
+        button.setOnClickListener(v -> {
+            if (playerDialog == null) action.run();
+        });
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(46));
+        params.leftMargin = dp(4);
+        params.rightMargin = dp(4);
+        group.addView(button, params);
+        return button;
     }
 
     private View createIconButton(LinearLayout group, int icon, int description, Runnable action) {
@@ -560,14 +601,15 @@ public final class PlayerActivity extends Activity {
         button.setBackgroundResource(R.drawable.pill_bg);
         button.setContentDescription(getString(description));
         button.setFocusable(true);
+        button.setFocusableInTouchMode(true);
         button.setClickable(true);
-        button.setColorFilter(android.graphics.Color.WHITE);
+        button.setImageTintList(getColorStateList(R.color.pill_text));
         button.setOnClickListener(v -> {
             if (playerDialog == null) action.run();
         });
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(46), dp(46));
-        params.leftMargin = dp(3);
-        params.rightMargin = dp(3);
+        params.leftMargin = dp(4);
+        params.rightMargin = dp(4);
         group.addView(button, params);
         return button;
     }
@@ -576,7 +618,8 @@ public final class PlayerActivity extends Activity {
         FrameLayout content = findViewById(android.R.id.content);
         liveChannelPanel = new FrameLayout(this);
         liveChannelPanel.setVisibility(View.GONE);
-        liveChannelPanel.setFocusable(true);
+        liveChannelPanel.setFocusable(false);
+        liveChannelPanel.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         // Frosted-glass treatment: translucent cool-blue surface with a subtle glass edge.
         // Keep the video visible beneath the drawer instead of using an opaque panel.
         android.graphics.drawable.GradientDrawable glass = new android.graphics.drawable.GradientDrawable(
@@ -593,6 +636,7 @@ public final class PlayerActivity extends Activity {
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(false);
+        scroll.setFocusable(false);
         liveChannelRows = new LinearLayout(this);
         liveChannelRows.setOrientation(LinearLayout.VERTICAL);
         int padding = Math.round(18 * getResources().getDisplayMetrics().density);
@@ -615,6 +659,9 @@ public final class PlayerActivity extends Activity {
                     liveChannels = new ArrayList<>(fetched);
                     renderLiveChannelRows();
                     addQuickSelectionControls();
+                    if (liveChannelDrawerOpen) {
+                        liveChannelPanel.post(() -> focusLiveChannelCell(liveChannelFocusIndex));
+                    }
                 });
             } catch (Exception ignored) {
                 // Keep the current stream usable even if the channel list cannot be reloaded.
@@ -633,18 +680,23 @@ public final class PlayerActivity extends Activity {
             rowParams.bottomMargin = dp(10);
             liveChannelRows.addView(row, rowParams);
             for (int column = 0; column < 3 && i + column < liveChannels.size(); column++) {
-                SourceConfig.MediaItem channel = liveChannels.get(i + column);
+                final int cellIndex = i + column;
+                SourceConfig.MediaItem channel = liveChannels.get(cellIndex);
                 boolean active = item != null && item.id.equals(channel.id);
                 LinearLayout cell = new LinearLayout(this);
+                cell.setTag(cellIndex);
                 cell.setOrientation(LinearLayout.VERTICAL);
                 cell.setGravity(Gravity.CENTER);
                 cell.setPadding(dp(5), dp(7), dp(5), dp(7));
                 cell.setFocusable(true);
+                cell.setFocusableInTouchMode(true);
                 cell.setClickable(true);
                 cell.setBackgroundColor(active ? 0xFF29445F : 0xFF1D2A3A);
                 cell.setContentDescription(channel.title);
-                cell.setOnFocusChangeListener((view, focused) ->
-                        view.setBackgroundColor(focused ? 0xFF426B91 : active ? 0xFF29445F : 0xFF1D2A3A));
+                cell.setOnFocusChangeListener((view, focused) -> {
+                    if (focused) liveChannelFocusIndex = cellIndex;
+                    view.setBackgroundColor(focused ? 0xFF426B91 : active ? 0xFF29445F : 0xFF1D2A3A);
+                });
 
                 android.widget.ImageView logo = new android.widget.ImageView(this);
                 logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
@@ -684,6 +736,8 @@ public final class PlayerActivity extends Activity {
     private void showLiveChannels() {
         if (!isLiveSource() || liveChannelDrawerOpen || liveChannels.isEmpty()) return;
         liveChannelDrawerOpen = true;
+        playerView.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        playerView.setFocusable(false);
         playerView.setControllerShowTimeoutMs(0);
         playerView.showController();
         liveChannelPanel.setVisibility(View.VISIBLE);
@@ -695,29 +749,86 @@ public final class PlayerActivity extends Activity {
                 break;
             }
         }
-        final int focusIndex = selected;
-        liveChannelPanel.post(() -> {
-            if (!liveChannelDrawerOpen || liveChannelRows.getChildCount() == 0) return;
-            int rowIndex = Math.min(focusIndex / 3, liveChannelRows.getChildCount() - 1);
-            View row = liveChannelRows.getChildAt(rowIndex);
-            if (row instanceof ViewGroup && ((ViewGroup) row).getChildCount() > 0) {
-                View cell = ((ViewGroup) row).getChildAt(focusIndex % 3);
+        liveChannelFocusIndex = selected;
+        liveChannelPanel.post(() -> focusLiveChannelCell(liveChannelFocusIndex));
+    }
+
+    private void focusLiveChannelCell(int index) {
+        if (!liveChannelDrawerOpen || liveChannelRows == null
+                || liveChannelRows.getChildCount() == 0 || liveChannels.isEmpty()) return;
+        int target = Math.max(0, Math.min(index, liveChannels.size() - 1));
+        liveChannelFocusIndex = target;
+        int rowIndex = target / 3;
+        if (rowIndex < 0 || rowIndex >= liveChannelRows.getChildCount()) return;
+        View row = liveChannelRows.getChildAt(rowIndex);
+        if (row instanceof ViewGroup) {
+            ViewGroup rowGroup = (ViewGroup) row;
+            int colIndex = target % 3;
+            if (colIndex >= 0 && colIndex < rowGroup.getChildCount()) {
+                View cell = rowGroup.getChildAt(colIndex);
                 if (cell != null) {
                     cell.requestFocus();
                     cell.requestRectangleOnScreen(
-                            new android.graphics.Rect(0, 0, cell.getWidth(), cell.getHeight()), false);
+                            new android.graphics.Rect(0, -dp(12), cell.getWidth(), cell.getHeight() + dp(12)),
+                            false);
                 }
             }
-        });
+        }
+    }
+
+    private boolean isFocusInsideLiveChannelDrawer() {
+        View current = getCurrentFocus();
+        while (current != null) {
+            if (current == liveChannelPanel) return true;
+            if (!(current.getParent() instanceof View)) break;
+            current = (View) current.getParent();
+        }
+        return false;
+    }
+
+    private int focusedLiveChannelIndex() {
+        View current = getCurrentFocus();
+        if (current != null && isFocusInsideLiveChannelDrawer() && current.getTag() instanceof Integer) {
+            return (Integer) current.getTag();
+        }
+        return liveChannelFocusIndex;
+    }
+
+    private void moveLiveChannelFocus(TvUiPolicy.GridDirection direction) {
+        int current = focusedLiveChannelIndex();
+        int next = TvUiPolicy.nextBoundedGridIndex(current, liveChannels.size(), 3, direction);
+        if (next >= 0) focusLiveChannelCell(next);
+    }
+
+    private static TvUiPolicy.GridDirection gridDirectionForKey(int keyCode) {
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_DPAD_LEFT: return TvUiPolicy.GridDirection.LEFT;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return TvUiPolicy.GridDirection.RIGHT;
+            case KeyEvent.KEYCODE_DPAD_UP: return TvUiPolicy.GridDirection.UP;
+            case KeyEvent.KEYCODE_DPAD_DOWN: return TvUiPolicy.GridDirection.DOWN;
+            default: return null;
+        }
     }
 
     private void closeLiveChannels() {
         if (!liveChannelDrawerOpen) return;
         liveChannelDrawerOpen = false;
         liveChannelPanel.setVisibility(View.GONE);
+        playerView.setFocusable(true);
+        playerView.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         playerView.setControllerShowTimeoutMs(5_000);
-        if (controlsVisible() && liveChannelButton != null) liveChannelButton.requestFocus();
-        else playerView.requestFocus();
+        playerView.showController();
+        if (liveChannelButton != null && liveChannelButton.getVisibility() == View.VISIBLE) {
+            liveChannelButton.requestFocus();
+            liveChannelButton.post(() -> {
+                if (!liveChannelDrawerOpen && liveChannelButton != null
+                        && liveChannelButton.getVisibility() == View.VISIBLE) {
+                    liveChannelButton.requestFocus();
+                }
+            });
+        } else {
+            playerView.requestFocus();
+        }
     }
 
     private void selectLiveChannel(SourceConfig.MediaItem channel) {
@@ -1096,14 +1207,26 @@ public final class PlayerActivity extends Activity {
         if (event.getAction() == KeyEvent.ACTION_DOWN && code != KeyEvent.KEYCODE_BACK) backDeadline = 0;
         boolean select = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER;
         if (liveChannelDrawerOpen) {
-            if (event.getAction() == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_LEFT) {
-                closeLiveChannels();
-                return true;
-            }
-            if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
-                    || select || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_BACK) {
+            if (code == KeyEvent.KEYCODE_BACK
+                    || code == KeyEvent.KEYCODE_VOLUME_UP
+                    || code == KeyEvent.KEYCODE_VOLUME_DOWN
+                    || code == KeyEvent.KEYCODE_VOLUME_MUTE) {
                 return super.dispatchKeyEvent(event);
             }
+            TvUiPolicy.GridDirection direction = gridDirectionForKey(code);
+            if (direction != null) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                    moveLiveChannelFocus(direction);
+                }
+                return true;
+            }
+            if (select || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN && !isFocusInsideLiveChannelDrawer()) {
+                    focusLiveChannelCell(liveChannelFocusIndex);
+                }
+                return super.dispatchKeyEvent(event);
+            }
+            return true;
         }
         if (playerDialog != null) return super.dispatchKeyEvent(event);
         if (player != null && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)) {
