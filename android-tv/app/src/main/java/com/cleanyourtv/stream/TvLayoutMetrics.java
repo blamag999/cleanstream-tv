@@ -57,7 +57,7 @@ final class TvLayoutMetrics {
         }
         // Keep movie cards compact enough for roughly two rows in the main viewport.
         // The title and card padding occupy the remaining vertical space.
-        int twoRowPosterBudget = Math.round((approxGridHeight - 104) / 2f);
+        int twoRowPosterBudget = Math.round((approxGridHeight - 140) / 2f);
         return clamp(Math.min(natural, twoRowPosterBudget), 64, 160);
     }
 
