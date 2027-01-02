@@ -1257,24 +1257,26 @@ public final class PlayerActivity extends Activity {
     }
 
     private void showEpisodes(boolean initial) {
-        CharSequence[] labels = new CharSequence[episodes.size()];
+        List<String> labels = new ArrayList<>(episodes.size());
         int focus = episodeIndex;
         WatchHistory.Entry previous = trackHistory ? WatchHistory.find(this, item) : null;
-        for (int i = 0; i < labels.length; i++) {
+        for (int i = 0; i < episodes.size(); i++) {
             List<SourceConfig.StreamLink> group = episodes.get(i);
-            labels[i] = group.get(0).episodeName;
+            String label = group.get(0).episodeName;
             if (initial && previous != null) {
                 for (SourceConfig.StreamLink link : group) {
                     if (previous.episode.equals(link.label)) {
-                        labels[i] = getString(R.string.episode_resume_at, labels[i],
+                        label = getString(R.string.episode_resume_at, label,
                                 SkipRanges.formatClock(previous.position));
                         focus = i;
                         break;
                     }
                 }
             }
+            labels.add(label);
         }
-        openMenu(R.string.choose_episode, labels, focus, this::openEpisode, initial ? this::finish : null);
+        Dialog dialog = EpisodeGridDialog.show(this, labels, focus, this::openEpisode);
+        watchDialog(dialog, initial ? this::finish : null);
     }
 
     private void showServers() {

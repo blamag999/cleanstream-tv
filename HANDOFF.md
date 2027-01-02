@@ -1,19 +1,15 @@
 # HANDOFF — Quầy Phim TV
 
 - Repo: `blamag999/cleanstream-tv`.
-- Nhánh làm việc: `ui/pro-player-selection-icons-versioning`; PR #11 vẫn mở, chưa merge.
-- Stable: v1.7.7 / versionCode 19.
-- Icon Chọn tập/Danh sách kênh: `ic_select_content`; icon Nguồn phát: `ic_select_source`.
-- IPTV drawer focus kênh đang phát; sidebar và lưới nội dung nhớ focus độc lập.
-- Watchdog IPTV: lần tải đầu chờ 60 giây.
-- Sau mỗi lần tự khôi phục, luồng có tối đa 30 giây để buffer lại; không áp dụng ngưỡng 5 giây trong khoảng chờ này.
-- Chỉ kiểm tra đứng hình sau khi player đã phát ổn định 30 giây; sau đó đứng hình quá 5 giây mới kích hoạt phục hồi.
-- Mỗi lần phục hồi chờ 10 giây; tối đa 3 lần tự động.
-- Lỗi mạng/timeout: thử prepare lại URL hiện tại trước, không tải lại M3U ngay.
-- Lỗi HTTP hoặc watchdog phát hiện luồng đứng/buffering: làm mới M3U để tìm URL mới; nếu refresh lỗi thì dùng URL cũ.
-- HLS `BehindLiveWindowException`: seek về vị trí live mặc định rồi prepare lại, không thay URL.
-- Grace period 30 giây được giữ qua READY để bao phủ cả trường hợp vừa phát đã rebuffer; hết thời hạn hoặc đổi kênh mới reset. Đổi kênh cũng reset bộ đếm watchdog.
-- Gradle mặc định stable v1.7.7/code19; workflow tự tính version kế tiếp từ release mới nhất.
+- Stable: v1.7.7 / versionCode 19; chưa có release mới.
+- PR #12 (sửa Gradle release version DSL) vẫn là thay đổi riêng, chưa merge.
+- Nhánh làm việc: `ui/five-posters-two-visible-rows`; PR #13 vẫn mở, chưa merge.
+- Lưới phim và kết quả tìm kiếm: 5 poster/hàng; chiều cao poster hướng tới 2 hàng hiển thị.
+- D-pad UP/DOWN trong lưới phim ưu tiên poster cùng cột ở hàng liền kề.
+- Danh sách tập chuyển sang lưới 6–8 cột theo chiều rộng, cuộn dọc; focus tại tập hiện tại/tập xem tiếp.
+- Có ô nhập số tập để nhảy nhanh; chọn tập vẫn gọi luồng phát hiện có.
+- Lưới TV/IPTV và lịch sử xem không đổi.
+- Chưa chạy Gradle build hoặc unit tests; chưa kiểm tra trực tiếp trên Android TV.
 - Không chạy GitHub Actions để verify/test; workflow chỉ chạy khi người dùng yêu cầu.
-- Chưa chạy Gradle build, unit tests, emulator hoặc Android TV thực tế.
-- Bước tiếp theo: review diff và build local; chỉ merge khi người dùng duyệt.
+- Chưa merge, chưa tạo release và không thay đổi versionName/versionCode.
+- Bước tiếp theo: build/test local, kiểm tra D-pad trên Android TV; chờ người dùng duyệt trước khi merge.

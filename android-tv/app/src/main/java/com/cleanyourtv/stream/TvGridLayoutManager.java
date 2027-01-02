@@ -40,15 +40,26 @@ final class TvGridLayoutManager extends GridLayoutManager {
         int count = getItemCount();
         int spans = Math.max(1, getSpanCount());
         if (count <= 0) return super.onInterceptFocusSearch(focused, direction);
+
         if (direction == View.FOCUS_RIGHT && ((pos % spans == spans - 1) || pos == count - 1)) {
             return focused;
+        }
+
+        // Move vertically by one complete grid row, preserving the current column.
+        // Geometry-based focus search can otherwise jump diagonally when poster
+        // heights or title lengths differ between adjacent rows.
+        if (direction == View.FOCUS_UP && pos >= spans) {
+            View target = findViewByPosition(pos - spans);
+            if (target != null) return target;
         }
         if (direction == View.FOCUS_DOWN) {
             int row = pos / spans;
             int lastRow = (count - 1) / spans;
-            if (row < lastRow && pos + spans >= count) {
-                View last = findViewByPosition(count - 1);
-                if (last != null) return last;
+            if (row < lastRow) {
+                int targetPosition = pos + spans;
+                if (targetPosition >= count) targetPosition = count - 1;
+                View target = findViewByPosition(targetPosition);
+                if (target != null) return target;
             }
         }
         return super.onInterceptFocusSearch(focused, direction);
