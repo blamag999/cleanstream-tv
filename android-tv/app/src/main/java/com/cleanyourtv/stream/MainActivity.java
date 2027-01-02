@@ -19,6 +19,7 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -1726,9 +1727,14 @@ public final class MainActivity extends Activity {
             int layout = horizontal ? R.layout.item_watching : R.layout.item_media;
             View v = LayoutInflater.from(parent.getContext()).inflate(layout, parent, false);
             Holder holder = new Holder(v);
+            holder.poster.setClipToOutline(true);
             if (!horizontal) {
                 holder.poster.getLayoutParams().height = dp(metrics.posterHeightDp(live));
                 if (live) holder.poster.setPadding(dp(9), dp(5), dp(9), dp(5));
+                holder.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.cardTitleTextSizeSp(live));
+                holder.title.setGravity(live
+                        ? (Gravity.START | Gravity.CENTER_VERTICAL)
+                        : (Gravity.START | Gravity.TOP));
             }
             holder.itemView.setOnFocusChangeListener((view, hasFocus) -> applyCardFocus(holder, hasFocus));
             return holder;
@@ -1746,7 +1752,9 @@ public final class MainActivity extends Activity {
                     .setInterpolator(FOCUS_INTERPOLATOR)
                     .start();
             holder.title.setTextColor(hasFocus ? 0xFFFFFFFF : (horizontal ? 0xFFFFFFFF : 0xF0FFFFFF));
-            applyOverflowMarquee(holder.title, hasFocus, 2, horizontal ? 0 : 2, 0);
+            if (horizontal) {
+                applyOverflowMarquee(holder.title, hasFocus, 2, 0, 0);
+            }
             if (hasFocus) {
                 updateFocusedTitle(holder.itemView);
             } else {
@@ -1768,7 +1776,9 @@ public final class MainActivity extends Activity {
             holder.itemView.setScaleY(scale);
             holder.itemView.setTranslationZ(focused ? dp(12) : 0f);
             holder.title.setTextColor(focused ? 0xFFFFFFFF : (horizontal ? 0xFFFFFFFF : 0xF0FFFFFF));
-            applyOverflowMarquee(holder.title, focused, 2, horizontal ? 0 : 2, 0);
+            if (horizontal) {
+                applyOverflowMarquee(holder.title, focused, 2, 0, 0);
+            }
             if (!horizontal && focused && this == adapter) {
                 updateFocusedTitle(holder.itemView);
             }
@@ -1789,14 +1799,29 @@ public final class MainActivity extends Activity {
         }
 
         @Override
+        public void onViewAttachedToWindow(@NonNull Holder holder) {
+            super.onViewAttachedToWindow(holder);
+            ImageLoader.ensureLoaded(holder.poster);
+        }
+
+        @Override
+        public void onViewDetachedFromWindow(@NonNull Holder holder) {
+            holder.poster.animate().cancel();
+            holder.poster.setAlpha(1f);
+            super.onViewDetachedFromWindow(holder);
+        }
+
+        @Override
         public void onViewRecycled(@NonNull Holder holder) {
             holder.itemView.animate().cancel();
             holder.itemView.setScaleX(1.0f);
             holder.itemView.setScaleY(1.0f);
             holder.itemView.setTranslationZ(0f);
-            holder.poster.animate().cancel();
+            ImageLoader.cancel(holder.poster);
             holder.title.setTextColor(horizontal ? 0xFFFFFFFF : 0xF0FFFFFF);
-            applyOverflowMarquee(holder.title, false, 2, horizontal ? 0 : 2, 0);
+            if (horizontal) {
+                applyOverflowMarquee(holder.title, false, 2, 0, 0);
+            }
         }
 
         @Override

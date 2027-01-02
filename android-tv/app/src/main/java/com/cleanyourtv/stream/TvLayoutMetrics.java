@@ -61,6 +61,11 @@ final class TvLayoutMetrics {
         return clamp(Math.min(natural, twoRowPosterBudget), 64, 160);
     }
 
+    int cardTitleTextSizeSp(boolean live) {
+        if (live) return compact ? 13 : 14;
+        return compact ? 12 : 13;
+    }
+
     private static int clamp(int value, int min, int max) {
         return Math.max(min, Math.min(max, value));
     }

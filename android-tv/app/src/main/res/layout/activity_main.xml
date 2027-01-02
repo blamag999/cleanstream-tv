@@ -280,7 +280,7 @@
                     android:clipToPadding="false"
                     android:paddingStart="10dp"
                     android:paddingEnd="10dp"
-                    android:paddingTop="18dp"
+                    android:paddingTop="10dp"
                     android:paddingBottom="30dp"
                     android:scrollbars="vertical" />
 
