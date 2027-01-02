@@ -1,15 +1,13 @@
 # HANDOFF — Quầy Phim TV
 
 - Repo: `blamag999/cleanstream-tv`.
-- Stable: v1.7.7 / versionCode 19; chưa có release mới.
-- PR #12 (sửa Gradle release version DSL) vẫn là thay đổi riêng, chưa merge.
-- Nhánh làm việc: `ui/five-posters-two-visible-rows`; PR #13 vẫn mở, chưa merge.
-- Lưới phim và kết quả tìm kiếm: 5 poster/hàng; chiều cao poster hướng tới 2 hàng hiển thị.
-- D-pad UP/DOWN trong lưới phim ưu tiên poster cùng cột ở hàng liền kề.
-- Danh sách tập chuyển sang lưới 6–8 cột theo chiều rộng, cuộn dọc; focus tại tập hiện tại/tập xem tiếp.
-- Có ô nhập số tập để nhảy nhanh; chọn tập vẫn gọi luồng phát hiện có.
-- Lưới TV/IPTV và lịch sử xem không đổi.
-- Chưa chạy Gradle build hoặc unit tests; chưa kiểm tra trực tiếp trên Android TV.
-- Không chạy GitHub Actions để verify/test; workflow chỉ chạy khi người dùng yêu cầu.
-- Chưa merge, chưa tạo release và không thay đổi versionName/versionCode.
-- Bước tiếp theo: build/test local, kiểm tra D-pad trên Android TV; chờ người dùng duyệt trước khi merge.
+- Main đã tích hợp PR #11, #13 và #14.
+- PR #13: lưới phim 5 poster/hàng, chiều cao hướng tới 2 hàng; D-pad UP/DOWN giữ cùng cột; chọn tập dạng lưới 6–8 cột, cuộn dọc và nhảy số tập.
+- PR #14: sửa Gradle release version DSL bằng cách resolve RELEASE_VERSION_CODE/RELEASE_VERSION trước khối Android DSL.
+- PR #12 cũ đã đóng vì xung đột với main; nội dung sửa Gradle được chuyển sang PR #14 và đã merge.
+- Stable mới nhất: v1.7.7 / versionCode 19; chưa có release mới.
+- Workflow run #24 trước đó lỗi tại `android-tv/app/build.gradle:15` với `Value is null`; tính version ra v1.7.8 / code20 nhưng không tạo APK/release.
+- PR #14 giữ nguyên logic workflow và chỉ sửa cách cung cấp version cho Gradle.
+- Chưa chạy Gradle build local; chưa chạy workflow trong phiên này.
+- Không dùng GitHub Actions để verify/test; workflow chỉ chạy khi người dùng yêu cầu.
+- Bước tiếp theo: người dùng có thể yêu cầu chạy workflow phát hành; workflow tự tính v1.7.8 / code20 từ stable hiện tại.
