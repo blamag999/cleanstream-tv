@@ -3,7 +3,7 @@
 Ứng dụng Android TV xem phim và truyền hình trực tuyến, dùng danh mục nguồn tập trung trong `sources.json`. Repository cũng chứa Stremio addon.
 
 ## Bản phát hành
-- Stable mới nhất: **v1.7.7**, versionCode **19**; tag và APK phát hành được giữ nguyên.
+- Stable mới nhất: **v1.7.9**, versionCode **21**; tag và APK phát hành được giữ nguyên.
 - Version trong Gradle mặc định bám stable; workflow tự tính phiên bản kế tiếp tại thời điểm build/release.
 
 ## Android TV
